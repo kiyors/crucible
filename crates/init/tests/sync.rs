@@ -986,6 +986,24 @@ fn readme_versions_match_the_data_pins() {
         );
     }
 
+    let node_lines = between(
+        &readme,
+        "README.md",
+        "release schedule still supports (",
+        " today",
+    );
+    let node = data("data/node/node.json");
+    let node_releases = node["releases"].as_object().unwrap_or_else(|| {
+        panic!("crucible: data/node/node.json has no releases; run `crucible update node`")
+    });
+    for major in node_lines.split(", ").flat_map(|s| s.split(" and ")) {
+        assert!(
+            node_releases.contains_key(major),
+            "crucible: README.md documents Node.js line {major}, which data/node/node.json does \\
+             not pin; edit README.md or run `crucible update node`"
+        );
+    }
+
     let deno_version = version_after(&readme, "README.md", "newest Deno 2, ");
     let deno = data("data/deno/deno.json");
     assert!(
@@ -1077,5 +1095,70 @@ fn blaze_platforms_match_blaze_systems_nix() {
     assert_eq!(
         nix, rust,
         "crucible: lib/blaze/systems.nix and PLATFORMS in {file} disagree"
+    );
+
+    // flake.nix repeats the same subset to decide which outputs exist. A
+    // drift here silently drops blaze from one system even though the
+    // platform table and the toolchain still support it.
+    let flake = text("flake.nix");
+    let exported = strings(fragment(&flake, "flake.nix", "blazeSystems = [", "];"));
+    assert_eq!(
+        exported, nix,
+        "crucible: blazeSystems in flake.nix must match lib/blaze/systems.nix; edit flake.nix"
+    );
+}
+
+#[test]
+fn main_flake_has_only_the_nixpkgs_input() {
+    if !repo_available() {
+        eprintln!("crucible: skipping source sync check: repo-root sources are not present");
+        return;
+    }
+    // The pinned releases must evaluate offline, so no development tool may
+    // become a flake input. Development tools belong in dev/flake.nix.
+    let flake = text("flake.nix");
+    let block = fragment(&flake, "flake.nix", "inputs = {", "};");
+    let urls: Vec<&str> = block
+        .lines()
+        .filter(|line| line.contains("url = "))
+        .collect();
+    assert_eq!(
+        urls.len(),
+        1,
+        "crucible: flake.nix must have exactly one input; found {:?}; edit flake.nix",
+        urls
+    );
+    assert!(
+        urls[0].trim_start().starts_with("nixpkgs.url = "),
+        "crucible: flake.nix's only input must be nixpkgs; edit flake.nix"
+    );
+}
+
+#[test]
+fn elm_version_readers_agree_on_the_exact_release() {
+    if !repo_available() {
+        eprintln!("crucible: skipping source sync check: repo-root sources are not present");
+        return;
+    }
+    // elm.json's `elm-version` is an exact `X.Y.Z`, while npm's tarball
+    // version carries a `-0` suffix. Every reader must use the bare release.
+    let nix = text("lib/elm/toolchain.nix");
+    assert!(
+        nix.contains(
+            "\\\"elm-version\\\"[[:space:]]*:[[:space:]]*\\\"([0-9]+\\\\.[0-9]+\\\\.[0-9]+)\\\""
+        ),
+        "crucible: lib/elm/toolchain.nix must read a strict X.Y.Z elm-version; edit \\
+         lib/elm/toolchain.nix"
+    );
+    let init = text("crates/init/src/lib.rs");
+    assert!(
+        init.contains(".get(\"elm-version\")"),
+        "crucible: init must read elm.json's elm-version; edit crates/init/src/lib.rs"
+    );
+    let doctor = text("crates/doctor/src/elm.rs");
+    assert!(
+        doctor.contains("strip_suffix(\"-0\")"),
+        "crucible: doctor must compare the bare elm release, not npm's -0 version; edit \\
+         crates/doctor/src/elm.rs"
     );
 }

@@ -79,9 +79,9 @@ shellcheck scripts/linux-from-macos.sh
     by hand for now; Phase 4.6 reconciles the two sources)
   - `systems` in `dev/flake.nix` ↔ `lib/common/systems.nix` (same systems, same order;
     `x86_64-darwin` is excluded because pinned nixpkgs dropped it)
-  - `PLATFORMS` in `crates/pins/src/update/blaze.rs` ↔ `lib/blaze/systems.nix`
-    (blaze ships arm64-only binaries: `aarch64-linux`, `aarch64-darwin`, not all crucible systems;
-    `crates/init/tests/sync.rs` checks it)
+  - `PLATFORMS` in `crates/pins/src/update/blaze.rs` ↔ `lib/blaze/systems.nix` ↔ `blazeSystems`
+    in `flake.nix` (blaze ships arm64-only binaries: `aarch64-linux`, `aarch64-darwin`, not all
+    crucible systems; `crates/init/tests/sync.rs` checks all three)
   - `PLATFORMS` in `crates/pins/src/update/elm.rs` ↔ `lib/common/systems.nix` ↔ `platforms` in
     `lib/elm/toolchain.nix`; `REGISTRY` in `update/elm.rs` ↔ the npm tarball URL template in Nix
   - the `-0` suffix in `const NPM_SUFFIX` / `compiler_version` in `crates/pins/src/update/elm.rs`

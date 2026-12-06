@@ -274,6 +274,7 @@ fn days_from_civil(year: i64, month: i64, day: i64) -> i64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use proptest::prelude::*;
 
     // pnpm 11.29.0 as the registry serves it.
     const INTEGRITY: &str = "sha512-2RP5s3zV/meABS6Al3Ttq7e9z2mm5tm4/Ts4vAUvqKfYkbbCAaOPtQSgf/zi5ejCYu9U+49X22LyLTU6MLyKlg==";
@@ -395,5 +396,67 @@ mod tests {
             None
         );
         assert_eq!(rfc3339_before("2026-01-01T00:00:00", expiry), None);
+    }
+
+    // npm signs an integrity string with a key that may be retired later.
+    // Whether that key was valid when it signed depends on comparing two
+    // timestamps by value. A string compare silently gets both fractional
+    // seconds and offsets wrong, so pin the order laws generatively.
+    proptest! {
+        #[test]
+        fn rfc3339_before_is_a_strict_order(
+            a in prop::sample::select(vec![
+                "2024-03-09T21:35:40.868Z",
+                "2024-03-09T21:35:40.868+00:00",
+                "2024-03-09T22:35:40.868+01:00",
+                "2024-03-09T21:35:41Z",
+                "2024-03-09T20:35:40.868Z",
+            ]),
+            b in prop::sample::select(vec![
+                "2024-03-09T21:35:40.868Z",
+                "2024-03-09T21:35:40.868+00:00",
+                "2024-03-09T22:35:40.868+01:00",
+                "2024-03-09T21:35:41Z",
+                "2024-03-09T20:35:40.868Z",
+            ]),
+            c in prop::sample::select(vec![
+                "2024-03-09T21:35:40.868Z",
+                "2024-03-09T21:35:40.868+00:00",
+                "2024-03-09T22:35:40.868+01:00",
+                "2024-03-09T21:35:41Z",
+                "2024-03-09T20:35:40.868Z",
+            ]),
+        ) {
+            prop_assert_eq!(rfc3339_before(a, a), Some(false));
+            if rfc3339_before(a, b) == Some(true) {
+                prop_assert_eq!(rfc3339_before(b, a), Some(false));
+                if rfc3339_before(b, c) == Some(true) {
+                    prop_assert_eq!(rfc3339_before(a, c), Some(true));
+                }
+            }
+        }
+
+        #[test]
+        fn rfc3339_offsets_name_the_same_instant(
+            hour in 4u32..20,
+            minute in 0u32..59,
+            offset in 1u32..3,
+            fraction in 0u32..1000,
+        ) {
+            let utc = format!("2026-06-15T{hour:02}:{minute:02}:00.{fraction:03}Z");
+            let local = format!(
+                "2026-06-15T{:02}:{minute:02}:00.{fraction:03}+{offset:02}:00",
+                hour + offset
+            );
+            prop_assert_eq!(rfc3339_before(&utc, &local), Some(false));
+            prop_assert_eq!(rfc3339_before(&local, &utc), Some(false));
+        }
+
+        #[test]
+        fn parse_rfc3339_is_total(
+            text in any::<String>().prop_filter("short enough to inspect", |s| s.len() <= 80),
+        ) {
+            let _ = parse_rfc3339(&text);
+        }
     }
 }

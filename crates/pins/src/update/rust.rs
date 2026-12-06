@@ -242,7 +242,13 @@ fn parse_date(date: &str) -> Result<i64> {
     if !(1..=12).contains(&month) || !(1..=31).contains(&day) {
         bail!("date is out of range");
     }
-    Ok(days_from_civil(year, month, day))
+    // The two ranges alone accept dates such as 2026-02-29. Round-tripping
+    // through the calendar catches those without a month-length table.
+    let days = days_from_civil(year, month, day);
+    if civil_from_days(days) != (year, month, day) {
+        bail!("date is not a real calendar day");
+    }
+    Ok(days)
 }
 
 fn date_of(days: i64) -> String {
@@ -283,6 +289,7 @@ fn civil_from_days(days: i64) -> (i64, i64, i64) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use proptest::prelude::*;
 
     fn complete(date: &str) -> NightlyOutcome {
         NightlyOutcome::Complete(Box::new(Manifest {
@@ -381,5 +388,40 @@ mod tests {
         assert!(parse_date("2026-11").is_err());
         assert!(parse_date("2026-11-12-1").is_err());
         assert!(parse_date("2026-13-01").is_err());
+        assert!(parse_date("2026-02-29").is_err());
+        assert!(parse_date("2026-04-31").is_err());
+        assert!(parse_date("2028-02-29").is_ok());
+    }
+
+    proptest! {
+        #[test]
+        fn civil_and_days_are_inverses(day in -20_000i64..20_000) {
+            let (year, month, day_of_month) = civil_from_days(day);
+            prop_assert_eq!(days_from_civil(year, month, day_of_month), day);
+        }
+
+        #[test]
+        fn parse_date_accepts_every_date_it_renders(day in 0i64..20_000) {
+            let rendered = date_of(day);
+            prop_assert_eq!(parse_date(&rendered).ok(), Some(day));
+        }
+
+        // `parse_date` checked the month and day ranges independently, so
+        // 2026-02-29 looked valid. That is a counterexample to "a date we
+        // accept is a real calendar day": walking back from it lands on a
+        // different day, and the nightly search can look at the wrong date.
+        #[test]
+        fn parse_date_rejects_days_that_do_not_exist(
+            (month, day) in prop::sample::select(vec![
+                (2i64, 29i64), (2, 30), (2, 31),
+                (4, 31), (6, 31), (9, 31), (11, 31),
+            ]),
+        ) {
+            let rendered = format!("2026-{month:02}-{day:02}");
+            prop_assert!(
+                parse_date(&rendered).is_err(),
+                "accepted an impossible calendar date: {rendered}"
+            );
+        }
     }
 }

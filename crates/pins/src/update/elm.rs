@@ -297,6 +297,7 @@ fn source(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use proptest::prelude::*;
 
     fn manifest(version: &str, integrity: &str, deps: &[(&str, &str)]) -> Manifest {
         Manifest {
@@ -386,5 +387,22 @@ mod tests {
     #[test]
     fn rejects_a_signature_over_another_version() {
         assert!(source("@elm_binaries/linux_x64", "0.19.3-1", &signed(), None,).is_err());
+    }
+
+    proptest! {
+        // npm's -0 is packaging, not a compiler patch: strip exactly one.
+        #[test]
+        fn compiler_version_strips_exactly_one_suffix(
+            major in 0u64..10,
+            minor in 0u64..100,
+            patch in 0u64..100,
+        ) {
+            let version = format!("{major}.{minor}.{patch}");
+            let npm = format!("{version}{NPM_SUFFIX}");
+            let twice = format!("{npm}{NPM_SUFFIX}");
+            prop_assert_eq!(compiler_version(&npm).ok(), Some(version.as_str()));
+            prop_assert!(compiler_version(&version).is_err());
+            prop_assert_eq!(compiler_version(&twice).ok(), Some(npm.as_str()));
+        }
     }
 }

@@ -436,6 +436,7 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
+    use proptest::prelude::*;
     use std::cell::Cell;
     use std::sync::atomic::{AtomicU32, Ordering};
 
@@ -745,5 +746,46 @@ mod tests {
         assert!(err.contains("vite-plus:"), "{err}");
         assert!(err.contains("package managers:"), "{err}");
         fs::remove_dir_all(&root).unwrap();
+    }
+
+    // A checksum row is the only thing standing between upstream metadata and
+    // a pinned hash. The lenient and strict parsers must agree on valid rows;
+    // the strict one must never accept a row the lenient one would warn about.
+    proptest! {
+        #[test]
+        fn sum_row_roundtrips_a_valid_row(
+            bytes in any::<[u8; 32]>(),
+            file in "[A-Za-z0-9._-]{1,40}",
+            binary in any::<bool>(),
+        ) {
+            let hex: String = bytes.iter().map(|byte| format!("{byte:02x}")).collect();
+            let separator = if binary { " *" } else { "  " };
+            let row = format!("{hex}{separator}{file}");
+            prop_assert_eq!(sum_row(&row), Some((hex, file)));
+        }
+
+        #[test]
+        fn checked_and_lenient_sums_agree_on_valid_rows(
+            bytes in any::<[u8; 32]>(),
+            file in "[A-Za-z0-9._-]{1,40}",
+        ) {
+            let hex: String = bytes.iter().map(|byte| format!("{byte:02x}")).collect();
+            let text = format!("\n{hex}  {file}\n\n");
+            prop_assert_eq!(
+                parse_sha256sums_checked(&text).expect("generated rows are valid"),
+                parse_sha256sums(&text)
+            );
+        }
+
+        #[test]
+        fn checked_sums_reject_a_non_hex_digit_at_any_position(
+            file in "[A-Za-z0-9._-]{1,40}",
+            position in 0usize..64,
+        ) {
+            let mut hex = "0".repeat(64);
+            hex.replace_range(position..position + 1, "g");
+            let text = format!("{hex}  {file}\n");
+            prop_assert!(parse_sha256sums_checked(&text).is_err());
+        }
     }
 }

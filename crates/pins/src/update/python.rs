@@ -360,6 +360,7 @@ fn version_key(version: &str) -> Vec<u64> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use proptest::prelude::*;
 
     const BUILD: &str = "20261110";
 
@@ -513,5 +514,39 @@ mod tests {
                 file.replace('+', "%2B")
             )
         );
+    }
+
+    // The GIL and freethreaded builds share version numbers, so a generated
+    // archive must resolve back to exactly the line it was built for. A
+    // missing platform or a stray infix would silently pick another release.
+    proptest! {
+        #[test]
+        fn newest_roundtrips_a_generated_release(
+            major in 1u64..6,
+            minor in 0u64..30,
+            patch in 0u64..30,
+            freethreaded in any::<bool>(),
+        ) {
+            let version = format!("{major}.{minor}.{patch}");
+            let base = format!("{major}.{minor}");
+            let line = if freethreaded { format!("{base}t") } else { base };
+            let hex = "3fe0d7c0538eb5d190c34582992d26230532551355cbd789fabc6591621cfc07";
+            let mut text = String::new();
+            for (_, triple) in PLATFORMS {
+                text.push_str(&format!(
+                    "{hex}  {}\n",
+                    archive(&version, BUILD, triple, freethreaded)
+                ));
+            }
+            prop_assert_eq!(newest(&parse_sha256sums(&text), &line, BUILD), Some(version));
+        }
+
+        #[test]
+        fn version_key_roundtrips_numeric_parts(
+            parts in prop::collection::vec(0u64..1000, 1..=3),
+        ) {
+            let version = parts.iter().map(u64::to_string).collect::<Vec<_>>().join(".");
+            prop_assert_eq!(version_key(&version), parts);
+        }
     }
 }

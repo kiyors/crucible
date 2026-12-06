@@ -143,6 +143,7 @@ pub(crate) fn asset_digest<'a>(release: &'a Value, name: &str) -> Option<&'a str
 #[cfg(test)]
 mod tests {
     use super::*;
+    use proptest::prelude::*;
 
     const HEX: &str = "3fe0d7c0538eb5d190c34582992d26230532551355cbd789fabc6591621cfc07";
 
@@ -212,5 +213,37 @@ mod tests {
 
     fn parse_sums(text: &str) -> Vec<(String, String)> {
         crate::update::parse_sha256sums(text)
+    }
+
+    proptest! {
+        // GitHub serves python-build-standalone's `+` only percent-encoded;
+        // this URL must agree with releaseUrl in lib/python/toolchain.nix.
+        #[test]
+        fn release_url_encodes_every_plus(
+            repo in "[a-z][a-z-]{0,20}",
+            tag in "[0-9]{4,10}",
+            stem in "[A-Za-z0-9._-]{1,20}",
+        ) {
+            let file = format!("{stem}+build.tar.gz");
+            let url = release_url(&repo, &tag, &file);
+            let prefix = format!("https://github.com/{}/releases/download/{}/", repo, tag);
+            prop_assert!(url.starts_with(&prefix));
+            prop_assert!(url.ends_with("+build.tar.gz".replace('+', "%2B").as_str()));
+            prop_assert_eq!(url.matches('+').count(), 0);
+        }
+
+        #[test]
+        fn hash_of_finds_a_generated_row_or_names_missing_one(
+            file in "[A-Za-z0-9._-]{1,40}",
+            missing in "[A-Za-z0-9._-]{1,40}",
+        ) {
+            let rows = vec![(HEX.to_string(), file.clone())];
+            prop_assert_eq!(hash_of(&rows, &file, "SUMS").ok(), sri::from_hex(HEX).ok());
+            if missing != file {
+                let err = hash_of(&rows, &missing, "SUMS").unwrap_err().to_string();
+                prop_assert!(err.contains("SUMS"), "{err}");
+                prop_assert!(err.contains(&missing), "{err}");
+            }
+        }
     }
 }

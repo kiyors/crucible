@@ -12,6 +12,9 @@ publish = false
 # Every version lives here once, so the crates cannot drift apart. Features a
 # crate needs on top of these are added where it opts in.
 [workspace.dependencies]
+# Tests only: the generative checks that pin down parsed upstream metadata.
+proptest = "1.12"
+
 doctor = { path = "crates/doctor" }
 init = { path = "crates/init" }
 pins = { path = "crates/pins" }
