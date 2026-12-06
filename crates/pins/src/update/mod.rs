@@ -10,6 +10,7 @@
 
 // The CLI uses `run` and `Scope` only. The language modules stay inside the
 // crate: their helpers are implementation detail, not pins' public API.
+pub(crate) mod blaze;
 pub(crate) mod cargo;
 pub(crate) mod deno;
 pub(crate) mod elm;
@@ -54,6 +55,8 @@ pub enum Scope {
     Zig,
     /// tsrs, the TypeScript type checker
     Tsrs,
+    /// blaze, a young cargo replacement; not part of `all`, pinned on request
+    Blaze,
     /// A nixpkgs-only language. Accepted so the CLI can explain the choice
     /// instead of reporting an invalid value; both `run` and `check` fail.
     Unsupported(&'static str),
@@ -63,8 +66,8 @@ pub enum Scope {
 /// value parser so its help and invalid-value errors stay the same now that
 /// `pins` no longer depends on clap. The last three are nixpkgs-only: they are
 /// listed so `parse_scope` can explain them, never to update pins.
-pub const SCOPES: [&str; 13] = [
-    "all", "cargo", "rust", "node", "deno", "elm", "python", "go", "zig", "tsrs", "swift",
+pub const SCOPES: [&str; 14] = [
+    "all", "cargo", "rust", "node", "deno", "elm", "python", "go", "zig", "tsrs", "blaze", "swift",
     "elixir", "hashi",
 ];
 
@@ -82,6 +85,7 @@ pub fn parse_scope(value: &str) -> Result<Scope> {
         "go" => Ok(Scope::Go),
         "zig" => Ok(Scope::Zig),
         "tsrs" => Ok(Scope::Tsrs),
+        "blaze" => Ok(Scope::Blaze),
         "swift" => Ok(Scope::Unsupported("swift")),
         "elixir" => Ok(Scope::Unsupported("elixir")),
         "hashi" => Ok(Scope::Unsupported("hashi")),
@@ -131,6 +135,7 @@ pub fn run(scope: Scope, version: Option<String>, root: &Path) -> Result<()> {
         Scope::Go => go::plan(&http, root)?,
         Scope::Zig => zig::plan(&http, root)?,
         Scope::Tsrs => tsrs::plan(&http, root)?,
+        Scope::Blaze => blaze::plan(&http, version, root)?,
     };
 
     write_plan(&plan)
@@ -199,6 +204,7 @@ fn check_with<F: Fetch>(scope: Scope, root: &Path, http: &F) -> Result<()> {
         Scope::Go => record("go", go::verify(http, root), &mut failures),
         Scope::Zig => record("zig", zig::verify(http, root), &mut failures),
         Scope::Tsrs => record("tsrs", tsrs::verify(http, root), &mut failures),
+        Scope::Blaze => record("blaze", blaze::verify(http, root), &mut failures),
     }
 
     if failures.is_empty() {

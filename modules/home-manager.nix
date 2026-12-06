@@ -22,6 +22,7 @@ let
   goCfg = config.programs.crucible.go;
   zigCfg = config.programs.crucible.zig;
   tsrsCfg = config.programs.crucible.tsrs;
+  blazeCfg = config.programs.crucible.blaze;
   elmCfg = config.programs.crucible.elm;
   tomlFormat = pkgs.formats.toml { };
   cargoHome = "${config.home.homeDirectory}/${cfg.cargoHomeDir}";
@@ -275,6 +276,43 @@ in
     };
   };
 
+  options.programs.crucible.blaze = {
+    enable = mkEnableOption "blaze, a young cargo replacement that rebuilds Rust in milliseconds";
+
+    package = mkOption {
+      type = types.package;
+      default =
+        self.packages.${pkgs.stdenv.hostPlatform.system}.blaze or (throw ''
+          crucible: blaze has no package for ${pkgs.stdenv.hostPlatform.system}.
+          Upstream blaze publishes arm64-only binaries (aarch64-linux, aarch64-darwin);
+          there is nothing to install on this system.
+        '');
+      defaultText = literalExpression "crucible.packages.\${system}.blaze";
+      example = literalExpression ''
+        crucible.lib.''${system}.blaze.toolchain { }
+      '';
+      description = ''
+        The blaze to install: one from crucible's `packages` or `lib.<system>.blaze`.
+        `blaze` needs a C compiler for linking on PATH (`cc`, `clang` or `gcc`,
+        or Apple's command line tools on macOS); it is not wrapped in one.
+        blaze itself is experimental: `blaze build`, `check`, `run`, `test` and
+        `clean` are supported, other cargo commands are not yet; keep
+        `cargo check` or CI as the final word. Only arm64 systems have a package.
+      '';
+    };
+
+    extraPackages = mkOption {
+      type = types.listOf types.package;
+      default = [ ];
+      example = literalExpression "[ pkgs.clang ]";
+      description = ''
+        Other tools installed next to blaze. A C compiler for linking goes
+        here if the session does not already provide one (`pkgs.clang` or
+        `pkgs.gcc`).
+      '';
+    };
+  };
+
   options.programs.crucible.elm = {
     enable = mkEnableOption "an Elm toolchain from the signed npm @elm_binaries packages";
 
@@ -421,6 +459,10 @@ in
 
     (mkIf tsrsCfg.enable {
       home.packages = [ tsrsCfg.package ];
+    })
+
+    (mkIf blazeCfg.enable {
+      home.packages = [ blazeCfg.package ] ++ blazeCfg.extraPackages;
     })
 
     (mkIf elmCfg.enable {

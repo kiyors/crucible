@@ -1055,3 +1055,27 @@ fn readme_versions_match_the_data_pins() {
          data/elm/elm.json; edit README.md or run `crucible update elm`"
     );
 }
+
+#[test]
+fn blaze_platforms_match_blaze_systems_nix() {
+    if !repo_available() {
+        eprintln!("crucible: skipping source sync check: repo-root sources are not present");
+        return;
+    }
+    // blaze ships arm64-only binaries, so its platform table is a subset of
+    // lib/common/systems.nix; both sides are kept in order.
+    let nix = strings(&text("lib/blaze/systems.nix"));
+    let file = "crates/pins/src/update/blaze.rs";
+    let rust: Vec<String> = rust_pairs(
+        &text(file),
+        file,
+        "pub(crate) const PLATFORMS: [(&str, &str); 2] = [",
+    )
+    .iter()
+    .map(|p| p.0.clone())
+    .collect();
+    assert_eq!(
+        nix, rust,
+        "crucible: lib/blaze/systems.nix and PLATFORMS in {file} disagree"
+    );
+}

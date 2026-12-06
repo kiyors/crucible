@@ -1,0 +1,13 @@
+{
+  "version": "0.20261127.0",
+  "platforms": {
+    "aarch64-linux": {
+      "url": "https://github.com/indexable-inc/blaze/releases/download/v0.20261127.0/blaze-v0.20261127.0-aarch64-unknown-linux-gnu.tar.xz",
+      "hash": "sha256-BZaqFBAW7waK48+RkYgflmHWqCTLxWEmffTrVKQB+8k="
+    },
+    "aarch64-darwin": {
+      "url": "https://github.com/indexable-inc/blaze/releases/download/v0.20261127.0/blaze-v0.20261127.0-aarch64-apple-darwin.tar.xz",
+      "hash": "sha256-ZgnKz9IlZUXjf2hQqvTDmo/jhhZkHDzEUPatN3atpi4="
+    }
+  }
+}

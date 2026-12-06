@@ -28,6 +28,18 @@
           # rust-analyzer. `fromToolchainFile` reads a rust-toolchain.toml when
           # the project pins a numbered channel instead.
           rust = crucible.lib.${system}.rust.toolchain { };
+          # blaze, a young experimental cargo-alternative, alongside cargo
+          # (huacnlee/cargo, which keeps working); `blaze build`, not plain
+          # `cargo build`. Upstream ships arm64-only binaries.
+          blaze =
+            pkgs.lib.optionals
+              (pkgs.lib.elem system [
+                "aarch64-linux"
+                "aarch64-darwin"
+              ])
+              [
+                (crucible.lib.${system}.blaze.toolchain { })
+              ];
         in
         {
           default = pkgs.mkShell {
@@ -36,7 +48,8 @@
               pkgs.openssl
               pkgs.pkg-config
             ]
-            ++ pkgs.lib.optionals pkgs.stdenv.isDarwin [ pkgs.libiconv ];
+            ++ blaze
+            ++ pkgs.lib.optionals pkgs.stdenv.hostPlatform.isDarwin [ pkgs.libiconv ];
           };
         }
       );

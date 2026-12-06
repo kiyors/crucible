@@ -10,6 +10,7 @@ rec {
   go = import ./lib/go { inherit pkgs; };
   zig = import ./lib/zig { inherit pkgs; };
   tsrs = import ./lib/tsrs { inherit pkgs; };
+  blaze = import ./lib/blaze { inherit pkgs; };
 
   # `crucible init | add | doctor`, what users install and `nix run` starts.
   # It leaves out `update` and `pin` and the TLS stack they need.

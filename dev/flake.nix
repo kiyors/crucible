@@ -152,6 +152,11 @@
                       programs.crucible.tsrs = {
                         enable = true;
                       };
+                      programs.crucible.blaze = {
+                        # blaze ships arm64-only binaries.
+                        enable = lib.elem system inputs.crucible.lib.${system}.blaze.systems;
+                        extraPackages = [ pkgs.clang ];
+                      };
                       programs.crucible.elm = {
                         enable = true;
                         extraPackages = [ pkgs.elm2nix ];
@@ -182,6 +187,11 @@
               assert lib.any (
                 package: package == inputs.crucible.packages.${system}.tsrs
               ) hm.config.home.packages;
+              assert (
+                system == "x86_64-linux"
+                || lib.any (package: package == inputs.crucible.packages.${system}.blaze) hm.config.home.packages
+              );
+              assert (system == "x86_64-linux" || lib.elem pkgs.clang hm.config.home.packages);
               assert lib.any (package: package == inputs.crucible.packages.${system}.elm) hm.config.home.packages;
               assert lib.elem pkgs.elm2nix hm.config.home.packages;
               assert hm.config.home.file.".cargo/config.toml".source != null;

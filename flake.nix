@@ -1,5 +1,5 @@
 {
-  description = "Language toolchains for Nix, straight from upstream releases: Rust with huacnlee/cargo, Node.js with Vite+, Deno, Elm, Python with uv, Go, Zig and tsrs.";
+  description = "Language toolchains for Nix, straight from upstream releases: Rust with huacnlee/cargo, Node.js with Vite+, Deno, Elm, Python with uv, Go, Zig, tsrs and arm64-only blaze.";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
@@ -13,12 +13,20 @@
     let
       forAllSystems = nixpkgs.lib.genAttrs (import ./lib/common/systems.nix);
 
+      # The Nix systems upstream blaze publishes a release binary for
+      # (lib/blaze/toolchain.nix `systems`); blaze outputs exist only there.
+      blazeSystems = [
+        "aarch64-linux"
+        "aarch64-darwin"
+      ];
+
       crucible = forAllSystems (system: import ./. { pkgs = nixpkgs.legacyPackages.${system}; });
     in
     {
       packages = forAllSystems (
         system:
         let
+          inherit (nixpkgs) lib;
           inherit (crucible.${system})
             rust
             node
@@ -47,6 +55,10 @@
           elm = elm.toolchain { };
           crucible = cli;
           crucible-full = cli-full;
+        }
+        // lib.optionalAttrs (lib.elem system blazeSystems) {
+          # blaze, pinned; upstream ships arm64-only binaries.
+          blaze = crucible.${system}.blaze.toolchain { };
         }
       );
 
@@ -84,6 +96,11 @@
         };
         tsrs = {
           inherit (crucible.${system}.tsrs) toolchain;
+        };
+        # blaze publishes arm64-only binaries; `toolchain` throws with a
+        # clear message on other systems.
+        blaze = {
+          inherit (crucible.${system}.blaze) toolchain systems;
         };
         elm = {
           inherit (crucible.${system}.elm) toolchain fromElmJson;

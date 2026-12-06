@@ -18,6 +18,10 @@ source or through another overlay, and pinned from the files projects already ha
 - **tsrs**: [oxc-project/tsrs](https://github.com/oxc-project/tsrs), the Rust port of the
   TypeScript 7 compiler and language server, as the native executable from its npm packages,
   without the Node.js launcher.
+- **blaze** (optional, arm64-only, experimental): [indexable-inc/blaze](https://github.com/indexable-inc/blaze),
+  a young cargo replacement that rebuilds Rust in milliseconds (`blaze build`, `check`, `run`,
+  `test`, `clean`; no `cargo` or `rustc` under it, its own pinned Rust nightly), from its
+  published release binaries. Not nixpkgs' unrelated `blaze` (a C++ math library).
 
 - **No intermediaries.** Every toolchain is built from its project's own release archives, not
   from source. Rust's components come straight from `static.rust-lang.org`, joined into one
@@ -37,6 +41,8 @@ source or through another overlay, and pinned from the files projects already ha
   - `data/go/go.json`: the newest release of the two supported Go lines
   - `data/zig/zig.json`: the newest tagged release of every minor Zig line
   - `data/tsrs/tsrs.json`: the tsrs release npm tags `latest`
+  - `data/blaze/blaze.json`: the pinned blaze release, `aarch64-linux` + `aarch64-darwin`
+    (upstream ships no x86_64-linux binary); refreshed only on request, not by `update all`
 
   The scheduled `update` workflow refreshes them with the latest released CLI.
 
@@ -49,40 +55,43 @@ releases support.
 
 ## Outputs
 
-| Output                                  | What it is                                                       |
-| --------------------------------------- | ---------------------------------------------------------------- |
-| `packages.<system>.rust` (`default`)    | stable + patched cargo                                           |
-| `packages.<system>.rust-nightly`        | complete nightly with Cranelift + patched cargo                  |
-| `packages.<system>.cargo`               | the patched cargo alone                                          |
-| `packages.<system>.crucible`            | the CLI (`init`, `add`, `doctor`)                                |
-| `packages.<system>.crucible-full`       | the CLI plus the maintainer commands `update` and `pin`          |
-| `lib.<system>.rust.toolchain`           | a toolchain from a channel, components and targets               |
-| `lib.<system>.rust.fromToolchainFile`   | a toolchain from a project's `rust-toolchain.toml`               |
-| `packages.<system>.node`                | Node.js LTS + npm + Vite+                                        |
-| `packages.<system>.node-current`        | the newest Node.js line + npm + Vite+                            |
-| `packages.<system>.vite-plus`           | `vp` alone, on Node.js LTS                                       |
-| `lib.<system>.node.toolchain`           | a toolchain from a Node.js version or range                      |
-| `lib.<system>.node.fromPackageJson`     | a toolchain from a project's `package.json`                      |
-| `lib.<system>.deno.toolchain`           | a Deno release from denoland/deno's GitHub releases              |
-| `packages.<system>.elm`                 | the newest pinned Elm compiler                                   |
-| `lib.<system>.elm.toolchain`            | an Elm compiler from a version and per-system hashes             |
-| `lib.<system>.elm.fromElmJson`          | a compiler from a project's `elm.json`                           |
-| `packages.<system>.python`              | the newest CPython + pip + uv                                    |
-| `packages.<system>.uv`                  | `uv` alone, on that CPython                                      |
-| `lib.<system>.python.toolchain`         | a toolchain from a Python version or specifier                   |
-| `lib.<system>.python.fromPythonVersion` | a toolchain from a project's `.python-version`                   |
-| `lib.<system>.python.fromPyprojectToml` | a toolchain from a project's `pyproject.toml`                    |
-| `packages.<system>.go`                  | the newest Go line                                               |
-| `lib.<system>.go.toolchain`             | a toolchain from a Go line or release                            |
-| `lib.<system>.go.fromGoMod`             | a toolchain from a project's `go.mod`                            |
-| `packages.<system>.zig`                 | Zig (the newest pinned release)                                  |
-| `lib.<system>.zig.toolchain`            | a toolchain from a Zig line or release                           |
-| `lib.<system>.zig.fromBuildZigZon`      | a toolchain from a project's `build.zig.zon`                     |
-| `packages.<system>.tsrs`                | `tsrs` and `tsrs-lint` (the pinned release)                      |
-| `lib.<system>.tsrs.toolchain`           | the pinned tsrs release                                          |
-| `overlays.default`                      | `pkgs.crucible`: `.rust`, `.node`, `.python`, `.go`, `.zig`, ... |
-| `homeManagerModules.default`            | `programs.crucible.{rust,node,python,go,zig,tsrs,elm}`           |
-| `templates.{default,node,python,...}`   | starter projects for every language, see [Templates](#templates) |
+| Output                                  | What it is                                                          |
+| --------------------------------------- | ------------------------------------------------------------------- |
+| `packages.<system>.rust` (`default`)    | stable + patched cargo                                              |
+| `packages.<system>.rust-nightly`        | complete nightly with Cranelift + patched cargo                     |
+| `packages.<system>.cargo`               | the patched cargo alone                                             |
+| `packages.<system>.crucible`            | the CLI (`init`, `add`, `doctor`)                                   |
+| `packages.<system>.crucible-full`       | the CLI plus the maintainer commands `update` and `pin`             |
+| `lib.<system>.rust.toolchain`           | a toolchain from a channel, components and targets                  |
+| `lib.<system>.rust.fromToolchainFile`   | a toolchain from a project's `rust-toolchain.toml`                  |
+| `packages.<system>.node`                | Node.js LTS + npm + Vite+                                           |
+| `packages.<system>.node-current`        | the newest Node.js line + npm + Vite+                               |
+| `packages.<system>.vite-plus`           | `vp` alone, on Node.js LTS                                          |
+| `lib.<system>.node.toolchain`           | a toolchain from a Node.js version or range                         |
+| `lib.<system>.node.fromPackageJson`     | a toolchain from a project's `package.json`                         |
+| `lib.<system>.deno.toolchain`           | a Deno release from denoland/deno's GitHub releases                 |
+| `packages.<system>.elm`                 | the newest pinned Elm compiler                                      |
+| `lib.<system>.elm.toolchain`            | an Elm compiler from a version and per-system hashes                |
+| `lib.<system>.elm.fromElmJson`          | a compiler from a project's `elm.json`                              |
+| `packages.<system>.python`              | the newest CPython + pip + uv                                       |
+| `packages.<system>.uv`                  | `uv` alone, on that CPython                                         |
+| `lib.<system>.python.toolchain`         | a toolchain from a Python version or specifier                      |
+| `lib.<system>.python.fromPythonVersion` | a toolchain from a project's `.python-version`                      |
+| `lib.<system>.python.fromPyprojectToml` | a toolchain from a project's `pyproject.toml`                       |
+| `packages.<system>.go`                  | the newest Go line                                                  |
+| `lib.<system>.go.toolchain`             | a toolchain from a Go line or release                               |
+| `lib.<system>.go.fromGoMod`             | a toolchain from a project's `go.mod`                               |
+| `packages.<system>.zig`                 | Zig (the newest pinned release)                                     |
+| `lib.<system>.zig.toolchain`            | a toolchain from a Zig line or release                              |
+| `lib.<system>.zig.fromBuildZigZon`      | a toolchain from a project's `build.zig.zon`                        |
+| `packages.<system>.tsrs`                | `tsrs` and `tsrs-lint` (the pinned release)                         |
+| `lib.<system>.tsrs.toolchain`           | the pinned tsrs release                                             |
+| `packages.<system>.blaze`               | `blaze` (the pinned release; `aarch64-linux`/`aarch64-darwin` only) |
+| `lib.<system>.blaze.toolchain`          | the pinned blaze release                                            |
+| `lib.<system>.blaze.systems`            | the systems blaze ships a binary for                                |
+| `overlays.default`                      | `pkgs.crucible`: `.rust`, `.node`, `.python`, `.go`, `.zig`, ...    |
+| `homeManagerModules.default`            | `programs.crucible.{rust,node,python,go,zig,tsrs,blaze,elm}`        |
+| `templates.{default,node,python,...}`   | starter projects for every language, see [Templates](#templates)    |
 
 Every Rust toolchain also carries:
 
@@ -358,7 +367,7 @@ signature is not verified locally), bun from oven-sh/bun's `SHASUMS256.txt` (an 
 file trusted over HTTPS, unlike Node's GPG-signed one), and yarn from the npm registry's own
 integrity hashes. Every pnpm
 line upstream still releases (10, 11 and 12) is pinned, so `packageManager = "pnpm@12"` selects
-the pinned 12.x, and the exact release the pin holds (`pnpm@12.24.0` today) is that release. An
+the pinned 12.x, and the exact release the pin holds (`pnpm@12.27.0` today) is that release. An
 exact pin follows upstream: when `crucible update` moves the 12.x pin, a project that names the
 old release exactly has to move with it. `packageManager = "bun@1"` resolves
 to the pinned bun: every supported major has one, so it never depends on nixpkgs' one bun. A
@@ -899,6 +908,46 @@ programs.crucible.tsrs.enable = true;
 reads the bundled `lib.*.d.ts` files from beside its real path and panics without them, and links
 `bin/tsrs` to it. On Linux, `autoPatchelf` points it at the store's glibc and libgcc_s.
 
+## blaze
+
+[blaze](https://github.com/indexable-inc/blaze) is a **young, experimental** Rust build tool
+that answers `blaze build`, `blaze check`, `blaze run`, `blaze test` and `blaze clean` — type
+`blaze` where you'd type `cargo`, but other cargo commands are not blaze's yet. It runs no
+cargo or rustc under it, compiles your code and the standard library itself (with its own
+linker), and always uses its own pinned Rust nightly, whatever your `rust-toolchain.toml`
+says. **Keep `cargo check` or your CI as the final word.** Upstream publishes binaries only
+for **`aarch64-linux` and `aarch64-darwin`** (no x86_64-linux, no Windows, no Intel Macs); it
+needs **glibc ≥ 2.34** on Linux, **a C compiler for linking** on `PATH` (`cc`/`clang`/`gcc`, or
+Apple's command line tools on macOS), and user namespaces or Landlock on Linux for sandboxing
+build scripts. `nixpkgs.blaze` is a different, unrelated C++ math library; this is
+`indexable-inc/blaze`. crucible does **not** ship blaze inside its Rust toolchains and does not
+build crucible itself with it; it is a separate opt-in package.
+
+```nix
+crucible.lib.${system}.blaze.toolchain {
+  version ? "latest";  # the pinned release, or that release's exact version
+}
+# packages.${system}.blaze is the same toolchain, ready-made.
+```
+
+`lib.<system>.blaze.systems` lists the systems blaze has a package on. `packages.<system>.blaze`
+exists only there. `version` other than `"latest"`/the pinned release is an evaluation error.
+One release is pinned in `data/blaze/blaze.json`, refreshed with
+`crucible-full update blaze [--version <x.y.z>]` (`update blaze --check` re-verifies it;
+blaze is **not** part of `update all` since it is young; upstream's latest release is taken
+only on request). The package carries `bin/blaze`, `bin/blaze-launcher`, `bin/blaze-fact-shim`
+and `.version`, and seeds blaze's Rust toolchain shelf into `$HOME/.blaze/v2/toolchain`
+(`$out/share/blaze/toolchain`) on first run, as blaze's own installer does.
+
+### Home Manager
+
+```nix
+programs.crucible.blaze = {
+  enable = true;
+  extraPackages = [ pkgs.clang ];  # a C compiler for linking, if not already on PATH
+};
+```
+
 ## Templates
 
 ```sh
@@ -1120,6 +1169,8 @@ nix run .#crucible-full -- update python                   # every supported CPy
 nix run .#crucible-full -- update go                       # the newest release of each supported Go line
 nix run .#crucible-full -- update zig                      # every tagged Zig release line
 nix run .#crucible-full -- update tsrs                     # the tsrs release npm tags latest
+nix run .#crucible-full -- update blaze                    # latest blaze release (or --version X); arm64-only; NOT in `update all`
+nix run .#crucible-full -- update blaze --version 0.20261127.0
 ```
 
 Cargo, Vite+, the Node.js package managers, Deno, Zig and tsrs accept pinned versions only: if a

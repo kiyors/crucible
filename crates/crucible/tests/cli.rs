@@ -13,8 +13,8 @@ use clap::{CommandFactory, Parser, Subcommand};
 
 const SOURCE: &str = include_str!("../src/main.rs");
 const PINS_UPDATE: &str = include_str!("../../pins/src/update/mod.rs");
-const SCOPES: [&str; 13] = [
-    "all", "cargo", "rust", "node", "deno", "elm", "python", "go", "zig", "tsrs", "swift",
+const SCOPES: [&str; 14] = [
+    "all", "cargo", "rust", "node", "deno", "elm", "python", "go", "zig", "tsrs", "blaze", "swift",
     "elixir", "hashi",
 ];
 
@@ -320,7 +320,7 @@ fn the_mirror_still_matches_the_real_cli() {
     has("value_parser = clap::builder::PossibleValuesParser::new(pins::update::SCOPES)");
     assert!(
         PINS_UPDATE.contains(
-            "SCOPES: [&str; 13] = [\n    \"all\", \"cargo\", \"rust\", \"node\", \"deno\", \"elm\", \"python\", \"go\", \"zig\", \"tsrs\", \"swift\",\n    \"elixir\", \"hashi\",\n];"
+            "SCOPES: [&str; 14] = [\n    \"all\", \"cargo\", \"rust\", \"node\", \"deno\", \"elm\", \"python\", \"go\", \"zig\", \"tsrs\", \"blaze\", \"swift\",\n    \"elixir\", \"hashi\",\n];"
         ),
         "crucible: the mirror's scope list drifted from pins::update::SCOPES"
     );

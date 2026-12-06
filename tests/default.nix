@@ -12,6 +12,9 @@ import ./rust { inherit pkgs crucible; }
 // import ./go { inherit pkgs crucible; }
 // import ./zig { inherit pkgs crucible; }
 // import ./tsrs { inherit pkgs crucible; }
+// lib.optionalAttrs (lib.elem pkgs.stdenv.hostPlatform.system crucible.blaze.systems) (
+  import ./blaze { inherit pkgs crucible; }
+)
 // {
   # Built and unit-tested by the stable toolchain's rustPlatform, with and
   # without the `net` feature.

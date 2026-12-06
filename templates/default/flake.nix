@@ -29,7 +29,20 @@
       # RUST_SRC_PATH, and rust-analyzer is part of it.
       devShells = forAllSystems (system: {
         default = nixpkgs.legacyPackages.${system}.mkShell {
-          packages = [ (rustFor system) ];
+          packages = [
+            (rustFor system)
+          ]
+          ++
+            nixpkgs.lib.optionals
+              (nixpkgs.lib.elem system [
+                "aarch64-linux"
+                "aarch64-darwin"
+              ])
+              [
+                # blaze, a young experimental cargo-alternative, alongside
+                # cargo; `blaze build`, not plain `cargo build`. arm64-only.
+                (crucible.lib.${system}.blaze.toolchain { })
+              ];
         };
       });
 
