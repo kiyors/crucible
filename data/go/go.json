@@ -2,36 +2,36 @@
   "stable": "1.27",
   "releases": {
     "1.26": {
-      "version": "1.26.11",
+      "version": "1.26.12",
       "platforms": {
         "x86_64-linux": {
-          "url": "https://dl.google.com/go/go1.26.11.linux-amd64.tar.gz",
-          "hash": "sha256-mEn04E7jUwNxTjT7w6yKtE6j5EipWqGC+R47m3nHEOw="
+          "url": "https://dl.google.com/go/go1.26.12.linux-amd64.tar.gz",
+          "hash": "sha256-Yl5rP3Fwh2ZFqYCpxYE8G7qLMYK6LQbwArjcu1mbnx8="
         },
         "aarch64-linux": {
-          "url": "https://dl.google.com/go/go1.26.11.linux-arm64.tar.gz",
-          "hash": "sha256-bC8ptFi1rdCDXxi3dvaciIGm2IQo8UhKbaVXVeYgdX4="
+          "url": "https://dl.google.com/go/go1.26.12.linux-arm64.tar.gz",
+          "hash": "sha256-+dF7GjVop0z1/1GfQ95k3WuQRg+w/IdTJLPfirqZFCg="
         },
         "aarch64-darwin": {
-          "url": "https://dl.google.com/go/go1.26.11.darwin-arm64.tar.gz",
-          "hash": "sha256-46QuZ6eorPRQ662isHTHyoYwAMpRSQe3GFtF6PXN/1c="
+          "url": "https://dl.google.com/go/go1.26.12.darwin-arm64.tar.gz",
+          "hash": "sha256-i0rWWNDibGdajqFXfdGXIOCrqnHRt0dF+3gOJxiJZ00="
         }
       }
     },
     "1.27": {
-      "version": "1.27.4",
+      "version": "1.27.5",
       "platforms": {
         "x86_64-linux": {
-          "url": "https://dl.google.com/go/go1.27.4.linux-amd64.tar.gz",
-          "hash": "sha256-ciZzbCM5cZzaKPvzpU1xqmO87+N26YzvAANCaNqySEA="
+          "url": "https://dl.google.com/go/go1.27.5.linux-amd64.tar.gz",
+          "hash": "sha256-F0so6u2rBO+YvxTuctJBItFPZvzeYYx2Aoth2fiP/5E="
         },
         "aarch64-linux": {
-          "url": "https://dl.google.com/go/go1.27.4.linux-arm64.tar.gz",
-          "hash": "sha256-M5JYKYiic6h6tQQ+4bLJwXosPABYC/kybEei4KqurJI="
+          "url": "https://dl.google.com/go/go1.27.5.linux-arm64.tar.gz",
+          "hash": "sha256-Zkbw/KQfiAkK7z67/CuTqAszwynxb4oUAwKAnuoOu9s="
         },
         "aarch64-darwin": {
-          "url": "https://dl.google.com/go/go1.27.4.darwin-arm64.tar.gz",
-          "hash": "sha256-kaRKK4pxZgCtlKTxQ+FWEWYg24goCGpuNgIpG+m9C7Q="
+          "url": "https://dl.google.com/go/go1.27.5.darwin-arm64.tar.gz",
+          "hash": "sha256-/D5CrSUzFso4C4x5ZQ5ZSaIHADUkC8uhQCBADu8Z0rA="
         }
       }
     }
