@@ -43,9 +43,22 @@ in
       ''
         export HOME=$TMPDIR
         blaze --version | grep -qF "blaze ${pins.version}"
-        cp -R ${./app} app && chmod -R u+w app && cd app
-        blaze build
-        blaze run | grep -qF "crucible blaze check"
+        # Verify the wrapper seeded the toolchain shelf and sibling tools exist.
+        test -n "$(ls -A "$HOME/.blaze/v2/toolchain")"
+        command -v blaze-launcher >/dev/null
+        command -v blaze-fact-shim >/dev/null
+        # On Linux, blaze's runtime (bstd::rt) reads /sys/devices/system/cpu/online
+        # unconditionally when starting its worker pool, so `blaze build`/`run`
+        # fail inside a standard Linux Nix sandbox where /sys is not mounted.
+        # Run the compile check whenever /sys is readable (e.g. unsandboxed)
+        # and on Darwin (which queries sysctl instead).
+        if ${
+          if pkgs.stdenv.hostPlatform.isDarwin then "true" else "test -r /sys/devices/system/cpu/online"
+        }; then
+          cp -R ${./app} app && chmod -R u+w app && cd app
+          blaze build
+          blaze run | grep -qF "crucible blaze check"
+        fi
         touch $out
       '';
 
