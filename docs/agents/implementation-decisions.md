@@ -52,8 +52,8 @@ bundle verification is deliberately not partly implemented.
 
 **Decision: keep `--set-default`; the dev-shell setup hook is authoritative.**
 
-[`uv.nix`](../lib/python/uv.nix) and
-[`vite-plus.nix`](../lib/node/vite-plus.nix) use `--set-default` so standalone
+[`uv.nix`](../../lib/python/uv.nix) and
+[`vite-plus.nix`](../../lib/node/vite-plus.nix) use `--set-default` so standalone
 `uv`/`vp` invocations still work; an inherited `UV_PYTHON` or
 `VP_ENV_FORBIDDEN=0` can therefore win outside a dev shell. Switching to
 `--set`/unset would close that hole but break users who intentionally override
@@ -76,7 +76,7 @@ error before `nix` runs. `tests/init.nix` compares every attr with the
 directories (including `hash`→`hashi` and `c`/`cpp`) and evaluates its outputs;
 `crates/init/tests/sync.rs` compares the attrs with the README and CLI lists.
 The names are therefore checked offline. See
-[`template-policy.md`](template-policy.md).
+[`template-policy.md`](../template-policy.md).
 
 ## Phase 4.3 — Elm (landed)
 
@@ -98,7 +98,7 @@ The user-facing half is in place too: a `programs.crucible.elm` Home Manager
 option, an Elm template backed by the pinned compiler with `elm2nix` from
 nixpkgs, `init` detection and `doctor` checks for `elm.json`, and the
 README/ARCHITECTURE/template-policy documentation. Elm has moved out of the
-nixpkgs-only table in [`template-policy.md`](template-policy.md). The plan's
+nixpkgs-only table in [`template-policy.md`](../template-policy.md). The plan's
 "partial / deferred" rows describe the state before this promotion.
 
 ## Phase 4.4 — Swift, Elixir and HashiCorp (resolved by policy)
@@ -107,7 +107,7 @@ nixpkgs-only table in [`template-policy.md`](template-policy.md). The plan's
 explicit, testable user-facing policy rather than a silent gap.**
 
 They stay in the nixpkgs-only table of
-[`template-policy.md`](template-policy.md). The verified blockers are
+[`template-policy.md`](../template-policy.md). The verified blockers are
 structural, not just missing glue:
 
 - **Swift** — `releases.json` has no toolchain checksum to anchor a pin; the

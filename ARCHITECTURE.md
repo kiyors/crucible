@@ -58,7 +58,7 @@ The design rests on two ideas:
 - `flake.nix`: the public surface. `packages`, `apps`, `lib`, `checks`, `overlays`,
   `homeManagerModules` and `templates`, for the systems in `lib/common/systems.nix`. It does no
   work of its own. Everything goes through `default.nix`.
-- `default.nix`: `{ pkgs } -> { rust, node, deno, elm, python, go, zig, tsrs, cli, cli-full }`, everything crucible provides for one nixpkgs
+- `default.nix`: `{ pkgs } -> { rust, node, deno, elm, python, go, zig, tsrs, laravel, blaze, cli, cli-full }`, everything crucible provides for one nixpkgs
   instance. The flake, the overlay (`overlay.nix` → `pkgs.crucible`) and non-flake users all
   call it, so there is exactly one place where the pieces are wired together.
 - `lib/common/systems.nix`: the supported systems (`x86_64-linux`, `aarch64-linux`,
@@ -89,17 +89,18 @@ The design rests on two ideas:
   - `canonical` / `hasComponent`: resolve the manifest's `renames` (`clippy` ↔
     `clippy-preview`), so callers can use either spelling.
 - `toolchain.nix`: the public API.
-  - `toolchain { channel, components, targets, exclude, manifest, sha256 }`
-  - `fromToolchainFile { file, exclude, manifest, sha256 }`, which reads `rust-toolchain(.toml)`
+  - `toolchain { channel, components, targets, exclude, blaze, manifest, sha256 }`
+  - `fromToolchainFile { file, exclude, blaze, manifest, sha256 }`, which reads `rust-toolchain(.toml)`
     the way rustup does, profiles included
   - `resolveManifest` picks a pinned `data/rust/*.json`, an explicit `manifest` file (usually a
     `flake = false` input), or a `builtins.fetchurl` checked against `sha256`.
   - `assemble` applies `exclude`, adds rust-analyzer whenever the channel ships it, and builds
     the sysroot. It asserts at evaluation time that `rustc` and `rust-std` are present and that
     `cargo` is not excluded.
-  - Each toolchain carries `.stock`, `.rustPlatform`, `.rust-analyzer`, `.rustSrcPath` and
-    `.base`, plus a setup hook that exports `RUST_SRC_PATH`, overwriting any inherited value so
-    a dev shell's own sources always win.
+  - Each toolchain carries `.stock`, `.rustPlatform`, `.rust-analyzer`, `.rustSrcPath`,
+    `.blaze` (pinned `blaze` when `blaze = true` on arm64, `null` otherwise) and `.base`, plus
+    a setup hook that exports `RUST_SRC_PATH`, overwriting any inherited value so a dev shell's
+    own sources always win.
 
 ### Node.js (`lib/node/`)
 
@@ -123,9 +124,9 @@ The design rests on two ideas:
 - `semver.nix`: npm range matching (`^`, `~`, x-ranges, hyphens, `||`), enough to pick the
   newest pinned release for `engines.node` offline.
 - `toolchain.nix`: the public API.
-  - `toolchain { version, vitePlus, packageManager, shasums, sha256 }`
-  - `fromPackageJson { file, vitePlus, shasums, sha256 }`: `devEngines.runtime`, then
-    `engines.node`; `packageManager`, then `devEngines.packageManager`.
+  - `toolchain { version, vitePlus, packageManager, tsrs, shasums, sha256 }`
+  - `fromPackageJson { file, vitePlus, packageManager, tsrs, shasums, sha256 }`: `devEngines.runtime`, then
+    `.node-version`/`.nvmrc`, then `engines.node`; `packageManager`, then `devEngines.packageManager`.
   - `resolve` turns "lts", "current", "lts/<codename>", a line, a range or an exact release into
     a pinned release, or reads one from `shasums` or a `builtins.fetchurl` checked against
     `sha256`. `shasumsUrl` must match the URL `pin node` prints.
@@ -135,10 +136,10 @@ The design rests on two ideas:
     range, then nixpkgs' build of that major when it
     does, and otherwise rejects the spec instead of silently substituting another release. A
     package can be passed directly for a release crucible does not pin. npm ships with node.
-  - `assemble` asserts that Vite+'s `engines.node` allows the node, joins node, vp and the
-    package manager, and adds a setup hook that sets `VP_ENV_FORBIDDEN=1` and unsets `VP_HOME`.
-    Each toolchain carries `.node`, `.vite-plus`, `.packageManager` and `.buildNpmPackage`
-    (nixpkgs' builder overridden onto the node).
+  - `assemble` asserts that Vite+'s `engines.node` allows the node, joins node, vp, the
+    package manager and (when `tsrs = true`) `tsrs`, and adds a setup hook that sets
+    `VP_ENV_FORBIDDEN=1` and unsets `VP_HOME`. Each toolchain carries `.node`, `.vite-plus`,
+    `.packageManager`, `.tsrs` and `.buildNpmPackage` (nixpkgs' builder overridden onto the node).
 
 ### Deno (`lib/deno/`)
 
@@ -569,4 +570,5 @@ against.
 
 `fenix/` and `nix-vite-plus/` are gitignored local clones kept for reference; `nix-templates/`,
 the old external template repo, is not part of this checkout at all. None is a dependency or a
-template source any more. `docs/` holds research notes and the template policy.
+template source any more. `docs/` holds the user guides and template policy, and `docs/agents/`
+holds internal research notes, plans and decision logs.

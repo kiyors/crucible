@@ -1,0 +1,87 @@
+[← Back to README](../README.md) · [Templates](templates.md)
+
+# CLI & Pin Updates
+
+`crucible` is a Rust CLI workspace in `crates/`, built in two variants:
+
+| Flake output                      | Commands included       | Notes                                                      |
+| --------------------------------- | ----------------------- | ---------------------------------------------------------- |
+| `packages.<system>.crucible`      | `init`, `add`, `doctor` | Default (`nix run github:kiyors/crucible`); no TLS stack   |
+| `packages.<system>.crucible-full` | Above + `update`, `pin` | Built with Cargo `net` feature; used by CI and maintainers |
+
+## Quick commands
+
+```sh
+nix run github:kiyors/crucible                                     # list commands
+nix run github:kiyors/crucible -- doctor                           # verify PATH and project alignment
+nix run github:kiyors/crucible -- init                             # generate flake.nix from project files
+nix run github:kiyors/crucible#crucible-full -- pin rust 1.99      # rust-manifest input + sha256
+nix run github:kiyors/crucible#crucible-full -- pin node 24.11.0   # SHASUMS256.txt input + sha256
+nix run github:kiyors/crucible#crucible-full -- pin go 1.25.3      # per-system hashes
+nix run github:kiyors/crucible#crucible-full -- pin python 3.14.0  # SHA256SUMS input
+nix run github:kiyors/crucible#crucible-full -- pin elm 0.19.3      # signed npm tarballs
+```
+
+## `crucible doctor`
+
+`doctor` inspects only the languages whose executables or project files exist in the working directory, exiting non-zero on any `error` (such as a non-fork `cargo` or mismatched project pin).
+
+### Checks by language
+
+- **Rust:** Verifies the first `cargo` on `PATH` is `huacnlee/cargo`, checks `rustc` against `rust-toolchain.toml`, and warns about shadowed `cargo`/rustup proxies, `CARGO_INCREMENTAL=0`, `RUSTC_WRAPPER`, `CARGO_TARGET_DIR`, or mismatched `RUST_SRC_PATH`.
+- **Node.js:** Compares active `node` against `.node-version`/`.nvmrc`, warns on `VP_HOME`, `VP_ENV_FORBIDDEN != 1`, `NODE_PATH`, or read-only store `NPM_CONFIG_PREFIX`. Checks `packageManager` (then `devEngines.packageManager`) in `package.json`, warning on shadowed managers or managers wrapped around a different `node`.
+- **Python & uv:** Compares `python3` against `.python-version` and `requires-python` (PEP 440 + freethreaded `t` check), warns on `PYTHONHOME`, mismatched `UV_PYTHON`, `UV_PYTHON_DOWNLOADS != never`, `UV_MANAGED_PYTHON`, or `UV_PYTHON_PREFERENCE` (ignoring OS `/usr/bin/python3` shadowing).
+- **Go:** Compares `go version` against `go.mod`/`go.work` `go` (error if older) and `toolchain` (warning if older), warns on `GOROOT`, `GOTOOLCHAIN != local`, or missing `GOBIN`/`GOPATH/bin`. Runs `go` with `GOTOOLCHAIN=local`.
+- **Zig:** Compares `zig version` against `build.zig.zon`'s `.minimum_zig_version` (error if older, warning if newer `0.x` line).
+- **Deno:** Reports `deno --version` (`deno.json` has no version field to compare).
+- **Elm:** Compares `elm --version` (stripping `-0`) against `elm.json`'s `elm-version`.
+- **Swift, Elixir, HashiCorp:** Prints an `info` note pointing to [Template policy](template-policy.md) when `Package.swift`/`.swift-version`, `mix.exs`/BEAM `.tool-versions`, or `*.tf` files are present.
+
+### Environment hints
+
+- **Stale Home Manager shell:** Warns if a session variable no longer present in `hm-session-vars.sh` is still exported (restart login shell / tmux / zellij).
+- **GCC as `cc` on macOS:** Reminds that `aws-lc-sys` and Objective-C build scripts require Apple clang (`/usr/bin/cc`).
+
+## `crucible update`
+
+```sh
+nix run .#crucible-full -- update                          # everything except blaze
+nix run .#crucible-full -- update cargo                    # latest huacnlee/cargo
+nix run .#crucible-full -- update cargo --version 0.103.0-1
+nix run .#crucible-full -- update rust                     # stable, beta, complete nightly
+nix run .#crucible-full -- update node                     # Node.js lines, Vite+, pnpm/yarn/bun
+nix run .#crucible-full -- update deno                     # newest stable Deno
+nix run .#crucible-full -- update elm                      # newest Elm compiler
+nix run .#crucible-full -- update python                   # CPython lines (+ freethreaded) and uv
+nix run .#crucible-full -- update go                       # supported Go lines
+nix run .#crucible-full -- update zig                      # tagged Zig minor lines
+nix run .#crucible-full -- update tsrs                     # npm latest tsrs tag
+nix run .#crucible-full -- update laravel                  # latest laravel/cli release
+nix run .#crucible-full -- update blaze                    # latest blaze (arm64-only; excluded from `all`)
+nix run .#crucible-full -- update blaze --version 0.20261127.0
+```
+
+- Cargo, Vite+, package managers, Deno, Zig, tsrs, and Laravel CLI accept pinned versions only; unpinned requests fail with instructions to update pins via `#crucible-full`.
+- `swift`, `elixir`, and `hashi` fail `update`, `update --check`, and `pin` intentionally, pointing to [Template policy](template-policy.md).
+
+## Trust anchors
+
+| Ecosystem       | Metadata source                                            | Verification anchor                                                 |
+| --------------- | ---------------------------------------------------------- | ------------------------------------------------------------------- |
+| Rust            | `static.rust-lang.org` channel manifests                   | Manifest SHA-256 hashes over HTTPS                                  |
+| huacnlee/cargo  | Release `SHA256SUMS`                                       | Checked against GitHub release asset SHA-256 digest                 |
+| Node.js         | `nodejs.org` `SHASUMS256.txt` + `schedule.json`            | GPG-verified against vendored `data/node/release-keys.asc`          |
+| Vite+           | `vp-checksums.txt` + pnpm lockfile                         | Asset SHA-256 digest + npm registry integrity hashes                |
+| pnpm            | GitHub release assets                                      | GitHub artifact attestation API (no local Sigstore verify)          |
+| bun             | `oven-sh/bun` `SHASUMS256.txt`                             | Checked against GitHub release asset SHA-256 digest                 |
+| yarn, tsrs, Elm | npm registry packument                                     | `dist.integrity` (Elm also verified against npm ECDSA registry sig) |
+| Deno            | `denoland/deno` GitHub release assets                      | GitHub release asset SHA-256 digest                                 |
+| Laravel CLI     | `laravel/cli-releases` `sha256.sum`                        | Checked against GitHub release asset SHA-256 digest                 |
+| Python & uv     | `python-build-standalone` `SHA256SUMS` + `uv` `sha256.sum` | Checked against GitHub release asset SHA-256 digests                |
+| Go & Zig        | `go.dev` JSON index / `ziglang.org` `index.json`           | HTTPS transport (neither publishes signed indices)                  |
+
+## CI update workflow
+
+- Runs at **00:17, 10:17, and 20:17 UTC** (~every 10 hours).
+- Downloads the latest released CLI (verified against `SHA256SUMS` and `gh attestation verify`), or builds from source via `nix run .#crucible-full -- update` when `Cargo.toml`/`Cargo.lock`/`crates/` changed since the last tag.
+- When `data/` changes, runs the full `checks` matrix (`x86_64-linux`, `aarch64-linux`, `aarch64-darwin`) before committing and pushing directly to `main`.

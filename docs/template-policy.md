@@ -3,7 +3,7 @@
 Templates are starter projects exposed as `templates.<name>` by this flake's
 [`templates.nix`](../templates.nix), with the files under [`templates/`](../templates).
 This document says which templates crucible supports with pinned toolchains, why
-the rest deliberately use nixpkgs, and where the names come from. The README has
+the rest deliberately use nixpkgs, and where the names come from. [Templates & Overlay](templates.md) has
 the user-facing list of `nix flake init -t` commands.
 
 ## One canonical source
@@ -22,7 +22,7 @@ evaluation. The accepted names are validated before `nix` runs, so a typo gets a
 
 `tests/init.nix` compares every `templates.nix` attr with the template
 directories (including the aliases) and evaluates each flake's outputs with stub
-inputs. `crates/init/tests/sync.rs` compares the attrs with the README list. Add
+inputs. `crates/init/tests/sync.rs` compares the attrs with the [docs/templates.md](templates.md) list. Add
 a name to all of those places together.
 
 ## What "supported template" means
@@ -35,20 +35,23 @@ A **supported template** is the intersection of:
 3. a template whose dev shell actually calls that `crucible.lib` function with
    no project-supplied archive hashes.
 
-The intersection is exactly these ten attrs:
+The intersection is exactly these thirteen attrs (plus the `laravel` alias for `laravel-php`):
 
-| Attr      | Toolchain                               | Pin                   |
-| --------- | --------------------------------------- | --------------------- |
-| `default` | `rust.fromToolchainFile`                | `rust-toolchain.toml` |
-| `rust`    | `rust.toolchain`                        | pinned stable         |
-| `node`    | `node.toolchain` with pnpm              | pinned LTS + pnpm     |
-| `bun`     | `node.toolchain` with bun               | pinned bun            |
-| `python`  | `python.toolchain`                      | pinned CPython + uv   |
-| `uv`      | `python.toolchain` and `node.toolchain` | pinned Python + Node  |
-| `go`      | `go.toolchain`                          | pinned Go line        |
-| `zig`     | `zig.toolchain`                         | pinned Zig line       |
-| `deno`    | `deno.toolchain`                        | pinned Deno 2         |
-| `elm`     | `elm.fromElmJson`                       | pinned Elm compiler   |
+| Attr           | Toolchain                                | Pin                          |
+| -------------- | ---------------------------------------- | ---------------------------- |
+| `default`      | `rust.fromToolchainFile`                 | `rust-toolchain.toml`        |
+| `rust`         | `rust.toolchain`                         | pinned stable                |
+| `node`         | `node.toolchain` with pnpm               | pinned LTS + pnpm            |
+| `bun`          | `node.toolchain` with bun                | pinned bun                   |
+| `python`       | `python.toolchain`                       | pinned CPython + uv          |
+| `uv`           | `python.toolchain` and `node.toolchain`  | pinned Python + Node         |
+| `go`           | `go.toolchain`                           | pinned Go line               |
+| `zig`          | `zig.toolchain`                          | pinned Zig line              |
+| `deno`         | `deno.toolchain`                         | pinned Deno 2                |
+| `elm`          | `elm.fromElmJson`                        | pinned Elm compiler          |
+| `laravel-php`  | `laravel.toolchain` and `node.toolchain` | pinned Laravel CLI + Node    |
+| `laravel-go`   | `laravel.toolchain`, `go`, and `node`    | pinned Laravel + Go + Node   |
+| `laravel-rust` | `laravel.toolchain`, `rust`, and `node`  | pinned Laravel + Rust + Node |
 
 These are the only templates whose dev shells `tests/init.nix` forces to
 evaluate with a real `crucible.lib`. `default` is also the only template with a
@@ -65,7 +68,7 @@ that language. A nixpkgs-only template should declare only the nixpkgs input.
 | ------------------------- | -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `c-cpp`, `c`, `cpp`       | clang, CMake, Conan, vcpkg, linters, gdb     | No version file and many independent ecosystems; only `doctor`'s C/C++ check ties in.                                                                                                                                                                                                  |
 | `java`, `kotlin`, `scala` | JDK 25 with Maven, Gradle, sbt               | Vendor JDK licensing; build-time registry resolution conflicts with offline evaluation.                                                                                                                                                                                                |
-| `laravel`, `php`          | PHP, Composer, Laravel                       | No per-system upstream toolchain archive; Composer/Packagist resolves at build time.                                                                                                                                                                                                   |
+| `php`                     | PHP, Composer                                | No per-system upstream toolchain archive; Composer/Packagist resolves at build time.                                                                                                                                                                                                   |
 | `nim`, `odin`             | Nim/Nimble, Odin                             | nixpkgs source-bootstraps them; there is no prebuilt release-archive index for all three systems.                                                                                                                                                                                      |
 | `nix`                     | nixd, nixfmt, statix, cachix, vulnix         | Nix tooling is self-referential: pinning it would mean pinning Nix with itself.                                                                                                                                                                                                        |
 | `shell`                   | shellcheck                                   | No toolchain version to pin; the checker is the whole shell.                                                                                                                                                                                                                           |

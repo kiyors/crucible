@@ -1,7 +1,8 @@
 # AGENTS.md
 
-Guidance for coding agents working in this repo. Read `README.md` for what crucible does and
-`ARCHITECTURE.md` for how it is built.
+Guidance for coding agents working in this repo. Read `README.md` (and `docs/`) for what crucible
+does, `ARCHITECTURE.md` for how it is built, and `docs/agents/` for internal plans, decision logs,
+and research notes.
 
 ## Verify before you commit
 
@@ -72,11 +73,10 @@ shellcheck scripts/linux-from-macos.sh
   - the attestation `API`, `REPOSITORY`, `RELEASE` and asset names in
     `crates/upstream/src/attestation.rs` ↔ the pnpm asset URLs Nix fetches from
     `data/node/package-managers.json`
-  - `PLATFORMS` in `crates/pins/src/update/{cargo,vite_plus,deno,zig,tsrs,package_managers}.rs`
+  - `PLATFORMS` in `crates/pins/src/update/{cargo,vite_plus,deno,zig,tsrs,laravel,package_managers}.rs`
     and `crates/upstream/src/pnpm_lock.rs` ↔ `lib/common/systems.nix`
   - template names in `templates.nix` ↔ the `templates/` directories (compared by `tests/init.nix`)
-    ↔ the README list ↔ the CLI's `github:kiyors/templates` names (the external repo is checked
-    by hand for now; Phase 4.6 reconciles the two sources)
+    ↔ the `docs/templates.md` list ↔ the CLI's `crates/crucible/src/templates.rs` names
   - `systems` in `dev/flake.nix` ↔ `lib/common/systems.nix` (same systems, same order;
     `x86_64-darwin` is excluded because pinned nixpkgs dropped it)
   - `PLATFORMS` in `crates/pins/src/update/blaze.rs` ↔ `lib/blaze/systems.nix` ↔ `blazeSystems`
@@ -89,9 +89,9 @@ shellcheck scripts/linux-from-macos.sh
     `elm.json`'s `elm-version`, `elm --version`, and `crucible pin elm`
   - the `elm-version` parser in `lib/elm/toolchain.nix` ↔ `elm_version()` in `crates/init/src/lib.rs`
     ↔ the comparison in `crates/doctor/src/elm.rs` (both strip a possible `-0` from `elm --version`)
-  - versions described as current in `README.md` ↔ the pins in `data/**/*.json`; the check
-    reads the version from the prose and finds it in the data, never the reverse, so a
-    scheduled pin update does not need a source edit
+  - versions described as current in `docs/*.md` (`docs/{node,deno,go,python,zig,elm}.md`) ↔ the
+    pins in `data/**/*.json`; the check reads the version from the prose and finds it in the data,
+    never the reverse, so a scheduled pin update does not need a source edit
   - Swift, Elixir and HashiCorp stay nixpkgs-only (Phase 4.4 resolved by policy):
     `crucible update`/`pin` for them must reach `pin::unsupported` rather than silently
     doing nothing, and `templates/{swift,elixir,hashi}/flake.nix` must declare no `crucible`

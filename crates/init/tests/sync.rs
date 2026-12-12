@@ -656,6 +656,10 @@ fn all_platform_tables_match_systems_nix() {
             "crates/pins/src/update/elm.rs",
             "PLATFORMS: [(&str, &str); 3] = [",
         ),
+        (
+            "crates/pins/src/update/laravel.rs",
+            "PLATFORMS: [(&str, &str); 3] = [",
+        ),
     ];
     for (file, marker) in tables {
         let source = text(file);
@@ -829,22 +833,24 @@ fn template_name_lists_match() {
         // `hash` is the flake attr for the `hashi` directory.
         .map(|name| if name == "hashi" { "hash" } else { &name }.to_string())
         .collect();
-    // `c` and `cpp` alias `c-cpp` and have no directory of their own.
+    // `c` and `cpp` alias `c-cpp`, and `laravel` aliases `laravel-php`.
     expected.insert("c".to_string());
     expected.insert("cpp".to_string());
+    expected.insert("laravel".to_string());
     assert_eq!(
         attrs, expected,
         "crucible: template attrs and template directories disagree; edit templates.nix, \\
-         tests/init.nix and README.md"
+         tests/init.nix and docs/templates.md"
     );
-    // The README lists canonical template names, not the c/cpp aliases.
+    // docs/templates.md lists canonical template names, not the aliases.
     let mut named = attrs.clone();
     named.remove("c");
     named.remove("cpp");
+    named.remove("laravel");
 
-    let readme = text("README.md");
+    let templates_doc = text("docs/templates.md");
     let mut documented = BTreeSet::new();
-    for line in readme.lines() {
+    for line in templates_doc.lines() {
         let Some(tail) = line.strip_prefix("nix flake init -t github:kiyors/crucible") else {
             continue;
         };
@@ -857,17 +863,19 @@ fn template_name_lists_match() {
     }
     assert_eq!(
         documented, named,
-        "crucible: README.md's template list disagrees with templates.nix; edit README.md or \\
-         templates.nix"
+        "crucible: docs/templates.md's template list disagrees with templates.nix; edit \\
+         docs/templates.md or templates.nix"
     );
 
-    // 4.6 made this flake the single template source. Both the CLI and the
-    // README must name it, and the CLI's accepted names must be the flake attrs.
+    // 4.6 made this flake the single template source. Both the CLI and
+    // docs/templates.md must name it, and the CLI's accepted names must be the
+    // flake attrs.
     let cli = text("crates/crucible/src/templates.rs");
     assert!(
-        cli.contains("github:kiyors/crucible") && readme.contains("[`templates/`](templates)"),
-        "crucible: the CLI and README.md must name this flake's templates; edit \\
-         crates/crucible/src/templates.rs or README.md"
+        cli.contains("github:kiyors/crucible")
+            && templates_doc.contains("[`templates/`](../templates)"),
+        "crucible: the CLI and docs/templates.md must name this flake's templates; edit \\
+         crates/crucible/src/templates.rs or docs/templates.md"
     );
     let entries = strings(fragment(
         &cli,
@@ -954,26 +962,26 @@ fn nixpkgs_only_languages_are_explicitly_unsupported() {
 }
 
 #[test]
-fn readme_versions_match_the_data_pins() {
+fn docs_versions_match_the_data_pins() {
     if !repo_available() {
         eprintln!(
             "crucible: skipping source sync check: repo-root sources are absent from this build"
         );
         return;
     }
-    let readme = text("README.md");
     // Read the version out of the prose and look it up in the data. Never the
     // other way around: a scheduled pin update may move the version freely.
-    let pnpm = version_after(&readme, "README.md", "`pnpm@");
+    let node_doc = text("docs/node.md");
+    let pnpm = version_after(&node_doc, "docs/node.md", "`pnpm@");
     let pm = data("data/node/package-managers.json");
     assert!(
         versions(&pm).contains(&pnpm),
-        "crucible: README.md documents pnpm {pnpm}, which is not pinned in \\
-         data/node/package-managers.json; edit README.md or run `crucible update node`"
+        "crucible: docs/node.md documents pnpm {pnpm}, which is not pinned in \\
+         data/node/package-managers.json; edit docs/node.md or run `crucible update node`"
     );
     let lines = between(
-        &readme,
-        "README.md",
+        &node_doc,
+        "docs/node.md",
         "line upstream still releases (",
         ") is pinned",
     );
@@ -981,14 +989,14 @@ fn readme_versions_match_the_data_pins() {
     for major in &majors {
         assert!(
             pm["pnpm"].get(*major).is_some(),
-            "crucible: README.md lists pnpm line {major}, which data/node/package-managers.json \\
-             does not pin; edit README.md or run `crucible update node`"
+            "crucible: docs/node.md lists pnpm line {major}, which data/node/package-managers.json \\
+             does not pin; edit docs/node.md or run `crucible update node`"
         );
     }
 
     let node_lines = between(
-        &readme,
-        "README.md",
+        &node_doc,
+        "docs/node.md",
         "release schedule still supports (",
         " today",
     );
@@ -999,46 +1007,49 @@ fn readme_versions_match_the_data_pins() {
     for major in node_lines.split(", ").flat_map(|s| s.split(" and ")) {
         assert!(
             node_releases.contains_key(major),
-            "crucible: README.md documents Node.js line {major}, which data/node/node.json does \\
-             not pin; edit README.md or run `crucible update node`"
+            "crucible: docs/node.md documents Node.js line {major}, which data/node/node.json does \\
+             not pin; edit docs/node.md or run `crucible update node`"
         );
     }
 
-    let deno_version = version_after(&readme, "README.md", "newest Deno 2, ");
+    let deno_doc = text("docs/deno.md");
+    let deno_version = version_after(&deno_doc, "docs/deno.md", "newest Deno 2, ");
     let deno = data("data/deno/deno.json");
     assert!(
         versions(&deno).contains(&deno_version),
-        "crucible: README.md documents Deno {deno_version}, which is not pinned in \\
-         data/deno/deno.json; edit README.md or run `crucible update deno`"
+        "crucible: docs/deno.md documents Deno {deno_version}, which is not pinned in \\
+         data/deno/deno.json; edit docs/deno.md or run `crucible update deno`"
     );
 
+    let go_doc = text("docs/go.md");
     let go = data("data/go/go.json");
-    let go_lines = between(&readme, "README.md", "the two newest (", " today");
+    let go_lines = between(&go_doc, "docs/go.md", "the two newest (", " today");
     let go_releases = go["releases"].as_object().unwrap_or_else(|| {
         panic!("crucible: data/go/go.json has no releases; run `crucible update go`")
     });
     for line in go_lines.split_whitespace().filter(|word| *word != "and") {
         assert!(
             go_releases.contains_key(line),
-            "crucible: README.md documents Go line {line}, which data/go/go.json does not pin; \\
-             edit README.md or run `crucible update go`"
+            "crucible: docs/go.md documents Go line {line}, which data/go/go.json does not pin; \\
+             edit docs/go.md or run `crucible update go`"
         );
     }
-    let pinned = between(&readme, "README.md", "as new: the pinned ", " release (");
+    let pinned = between(&go_doc, "docs/go.md", "as new: the pinned ", " release (");
     let label = format!("as new: the pinned {pinned} release (");
-    let pinned_version = between(&readme, "README.md", &label, " today");
+    let pinned_version = between(&go_doc, "docs/go.md", &label, " today");
     assert_eq!(
         go_releases[&pinned]["version"].as_str().unwrap_or_default(),
         pinned_version,
-        "crucible: README.md's pinned Go release disagrees with data/go/go.json; edit README.md \\
-         or run `crucible update go`"
+        "crucible: docs/go.md's pinned Go release disagrees with data/go/go.json; edit \\
+         docs/go.md or run `crucible update go`"
     );
 
+    let python_doc = text("docs/python.md");
     let python = data("data/python/python.json");
-    let python_lines = between(&readme, "README.md", "still fixes (", " today");
+    let python_lines = between(&python_doc, "docs/python.md", "still fixes (", " today");
     let free_lines = between(
-        &readme,
-        "README.md",
+        &python_doc,
+        "docs/python.md",
         "own next to the regular ones (",
         " today",
     );
@@ -1052,25 +1063,27 @@ fn readme_versions_match_the_data_pins() {
     for endpoint in endpoints {
         assert!(
             python_releases.contains_key(endpoint),
-            "crucible: README.md documents Python line {endpoint}, which \\
-             data/python/python.json does not pin; edit README.md or run `crucible update python`"
+            "crucible: docs/python.md documents Python line {endpoint}, which \\
+             data/python/python.json does not pin; edit docs/python.md or run `crucible update python`"
         );
     }
 
-    let zig_version = version_after(&readme, "README.md", "an exact pinned release (\"");
+    let zig_doc = text("docs/zig.md");
+    let zig_version = version_after(&zig_doc, "docs/zig.md", "an exact pinned release (\"");
     let zig = data("data/zig/zig.json");
     assert!(
         versions(&zig).contains(&zig_version),
-        "crucible: README.md documents Zig {zig_version}, which is not pinned in \\
-         data/zig/zig.json; edit README.md or run `crucible update zig`"
+        "crucible: docs/zig.md documents Zig {zig_version}, which is not pinned in \\
+         data/zig/zig.json; edit docs/zig.md or run `crucible update zig`"
     );
 
-    let elm_version = version_after(&readme, "README.md", "today it is ");
+    let elm_doc = text("docs/elm.md");
+    let elm_version = version_after(&elm_doc, "docs/elm.md", "today it is ");
     let elm = data("data/elm/elm.json");
     assert!(
         versions(&elm).contains(&elm_version),
-        "crucible: README.md documents Elm {elm_version}, which is not pinned in \\
-         data/elm/elm.json; edit README.md or run `crucible update elm`"
+        "crucible: docs/elm.md documents Elm {elm_version}, which is not pinned in \\
+         data/elm/elm.json; edit docs/elm.md or run `crucible update elm`"
     );
 }
 
