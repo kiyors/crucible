@@ -78,9 +78,19 @@
     description = "Kotlin on Java 25 from nixpkgs, with Gradle";
   };
 
-  laravel = {
-    path = ./templates/laravel;
-    description = "PHP, Composer and Laravel from nixpkgs";
+  laravel-php = {
+    path = ./templates/laravel-php;
+    description = "Laravel CLI (PHP stack) and Node.js pinned from crucible, with PHP and Composer from nixpkgs";
+  };
+
+  laravel-go = {
+    path = ./templates/laravel-go;
+    description = "Laravel CLI (Go stack), Go, and Node.js pinned from crucible";
+  };
+
+  laravel-rust = {
+    path = ./templates/laravel-rust;
+    description = "Laravel CLI (Rust stack), Rust, and Node.js pinned from crucible";
   };
 
   nim = {
@@ -136,5 +146,10 @@
   cpp = {
     path = ./templates/c-cpp;
     description = "Alias for the c-cpp C/C++ nixpkgs template";
+  };
+
+  laravel = {
+    path = ./templates/laravel-php;
+    description = "Alias for the laravel-php Laravel PHP template";
   };
 }

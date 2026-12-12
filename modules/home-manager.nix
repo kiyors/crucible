@@ -24,6 +24,7 @@ let
   tsrsCfg = config.programs.crucible.tsrs;
   blazeCfg = config.programs.crucible.blaze;
   elmCfg = config.programs.crucible.elm;
+  laravelCfg = config.programs.crucible.laravel;
   tomlFormat = pkgs.formats.toml { };
   cargoHome = "${config.home.homeDirectory}/${cfg.cargoHomeDir}";
   sessionVariables = config.home.sessionVariables;
@@ -45,7 +46,8 @@ in
         The toolchain to install: one from crucible's `packages` or `lib.<system>.rust`,
         or any package with a `bin/cargo`. To leave components out, build it with
         `components` or `exclude`; a toolchain built with
-        `exclude = [ "rust-analyzer" ]` installs no rust-analyzer.
+        `exclude = [ "rust-analyzer" ]` installs no rust-analyzer. Pass `blaze = true` to
+        include `blaze` on arm64 systems (or enable {option}`programs.crucible.blaze`).
         The module does not set `RUST_SRC_PATH`: rust-analyzer finds the
         standard library in the sysroot of whichever `rustc` a project uses.
       '';
@@ -120,7 +122,9 @@ in
         The toolchain to install: one from crucible's `packages` or `lib.<system>.node`
         (node, npm and vp, the pinned LTS by default), or any package with a `bin/node`.
         Its vp uses this Node.js and never downloads one of its own. If it includes a pinned
-        pnpm, `pn` and `pnx`/`pnpx` are on PATH too, running on that Node.js.
+        pnpm, `pn` and `pnx`/`pnpx` are on PATH too, running on that Node.js. Pass
+        `tsrs = true` to `lib.<system>.node.toolchain` to include `tsrs` and `tsrs-lint`, or
+        enable {option}`programs.crucible.tsrs`.
       '';
     };
 
@@ -344,6 +348,30 @@ in
     };
   };
 
+  options.programs.crucible.laravel = {
+    enable = mkEnableOption "the Laravel CLI (laravel/cli) for PHP, Rust, and Go Laravel apps";
+
+    package = mkOption {
+      type = types.package;
+      default = self.packages.${pkgs.stdenv.hostPlatform.system}.laravel;
+      defaultText = literalExpression "crucible.packages.\${system}.laravel";
+      description = ''
+        The Laravel CLI to install (`laravel new`, `laravel dev`, and `laravel <command>`
+        for PHP, Rust, and Go applications).
+      '';
+    };
+
+    extraPackages = mkOption {
+      type = types.listOf types.package;
+      default = [ ];
+      example = literalExpression "[ pkgs.php pkgs.phpPackages.composer ]";
+      description = ''
+        Other tools installed next to the Laravel CLI, such as PHP and Composer
+        for PHP Laravel applications.
+      '';
+    };
+  };
+
   config = mkMerge [
     (mkIf cfg.enable {
       warnings =
@@ -467,6 +495,10 @@ in
 
     (mkIf elmCfg.enable {
       home.packages = [ elmCfg.package ] ++ elmCfg.extraPackages;
+    })
+
+    (mkIf laravelCfg.enable {
+      home.packages = [ laravelCfg.package ] ++ laravelCfg.extraPackages;
     })
   ];
 }

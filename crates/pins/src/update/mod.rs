@@ -15,6 +15,7 @@ pub(crate) mod cargo;
 pub(crate) mod deno;
 pub(crate) mod elm;
 pub(crate) mod go;
+pub(crate) mod laravel;
 pub(crate) mod node;
 pub(crate) mod package_managers;
 pub(crate) mod python;
@@ -55,6 +56,8 @@ pub enum Scope {
     Zig,
     /// tsrs, the TypeScript type checker
     Tsrs,
+    /// Laravel CLI, for PHP, Rust, and Go Laravel applications
+    Laravel,
     /// blaze, a young cargo replacement; not part of `all`, pinned on request
     Blaze,
     /// A nixpkgs-only language. Accepted so the CLI can explain the choice
@@ -66,9 +69,9 @@ pub enum Scope {
 /// value parser so its help and invalid-value errors stay the same now that
 /// `pins` no longer depends on clap. The last three are nixpkgs-only: they are
 /// listed so `parse_scope` can explain them, never to update pins.
-pub const SCOPES: [&str; 14] = [
-    "all", "cargo", "rust", "node", "deno", "elm", "python", "go", "zig", "tsrs", "blaze", "swift",
-    "elixir", "hashi",
+pub const SCOPES: [&str; 15] = [
+    "all", "cargo", "rust", "node", "deno", "elm", "python", "go", "zig", "tsrs", "laravel",
+    "blaze", "swift", "elixir", "hashi",
 ];
 
 /// Turn a `--what` value into a scope. Clap rejects values outside `SCOPES`
@@ -85,6 +88,7 @@ pub fn parse_scope(value: &str) -> Result<Scope> {
         "go" => Ok(Scope::Go),
         "zig" => Ok(Scope::Zig),
         "tsrs" => Ok(Scope::Tsrs),
+        "laravel" => Ok(Scope::Laravel),
         "blaze" => Ok(Scope::Blaze),
         "swift" => Ok(Scope::Unsupported("swift")),
         "elixir" => Ok(Scope::Unsupported("elixir")),
@@ -124,6 +128,7 @@ pub fn run(scope: Scope, version: Option<String>, root: &Path) -> Result<()> {
             plan.extend(zig::plan(&http, root)?);
             plan.extend(tsrs::plan(&http, root)?);
             plan.extend(elm::plan(&http, root)?);
+            plan.extend(laravel::plan(&http, root)?);
             plan
         }
         Scope::Cargo => cargo::plan(&http, version, root)?,
@@ -135,6 +140,7 @@ pub fn run(scope: Scope, version: Option<String>, root: &Path) -> Result<()> {
         Scope::Go => go::plan(&http, root)?,
         Scope::Zig => zig::plan(&http, root)?,
         Scope::Tsrs => tsrs::plan(&http, root)?,
+        Scope::Laravel => laravel::plan(&http, root)?,
         Scope::Blaze => blaze::plan(&http, version, root)?,
     };
 
@@ -186,6 +192,7 @@ fn check_with<F: Fetch>(scope: Scope, root: &Path, http: &F) -> Result<()> {
             record("zig", zig::verify(http, root), &mut failures);
             record("tsrs", tsrs::verify(http, root), &mut failures);
             record("elm", elm::verify(http, root), &mut failures);
+            record("laravel", laravel::verify(http, root), &mut failures);
         }
         Scope::Cargo => record("cargo", cargo::verify(http, root), &mut failures),
         Scope::Rust => record("rust manifests", rust::verify(http, root), &mut failures),
@@ -204,6 +211,7 @@ fn check_with<F: Fetch>(scope: Scope, root: &Path, http: &F) -> Result<()> {
         Scope::Go => record("go", go::verify(http, root), &mut failures),
         Scope::Zig => record("zig", zig::verify(http, root), &mut failures),
         Scope::Tsrs => record("tsrs", tsrs::verify(http, root), &mut failures),
+        Scope::Laravel => record("laravel", laravel::verify(http, root), &mut failures),
         Scope::Blaze => record("blaze", blaze::verify(http, root), &mut failures),
     }
 

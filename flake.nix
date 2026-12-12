@@ -35,6 +35,7 @@
             go
             zig
             tsrs
+            laravel
             cli
             cli-full
             ;
@@ -52,6 +53,7 @@
           go = go.stable;
           zig = zig.toolchain { };
           tsrs = tsrs.toolchain { };
+          laravel = laravel.toolchain { };
           elm = elm.toolchain { };
           crucible = cli;
           crucible-full = cli-full;
@@ -96,6 +98,9 @@
         };
         tsrs = {
           inherit (crucible.${system}.tsrs) toolchain;
+        };
+        laravel = {
+          inherit (crucible.${system}.laravel) toolchain;
         };
         # blaze publishes arm64-only binaries; `toolchain` throws with a
         # clear message on other systems.

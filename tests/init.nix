@@ -147,12 +147,14 @@ in
         hash = "hashi";
         c = "c-cpp";
         cpp = "c-cpp";
+        laravel = "laravel-php";
       };
       expected = lib.unique (
         [
           "c"
           "cpp"
           "hash"
+          "laravel"
         ]
         ++ map (d: if d == "hashi" then "hash" else d) directories
       );

@@ -1,0 +1,17 @@
+{
+  "version": "0.5.3",
+  "platforms": {
+    "x86_64-linux": {
+      "url": "https://github.com/laravel/cli-releases/releases/download/v0.5.3/laravel-cli-x86_64-unknown-linux-gnu.tar.xz",
+      "hash": "sha256-x5hVNKCusQqhBTFeoRyrLU9iTNm4+LUUimm7tMb4HMQ="
+    },
+    "aarch64-linux": {
+      "url": "https://github.com/laravel/cli-releases/releases/download/v0.5.3/laravel-cli-aarch64-unknown-linux-gnu.tar.xz",
+      "hash": "sha256-UBNoA1UkajxEmvx4y1kuY4RiCDN70IQwJRmOJpO4XsA="
+    },
+    "aarch64-darwin": {
+      "url": "https://github.com/laravel/cli-releases/releases/download/v0.5.3/laravel-cli-aarch64-apple-darwin.tar.xz",
+      "hash": "sha256-MgcgXVKHiz97GYErupelnQNCH+Yi8HXttLrJS/ysjeA="
+    }
+  }
+}

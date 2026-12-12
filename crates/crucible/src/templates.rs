@@ -20,7 +20,7 @@ const DEFAULT_TEMPLATE: &str = "empty";
 /// this list in step with that file: `hash` is the flake attr for `hashi`, and
 /// `c` and `cpp` alias `c-cpp` without directories of their own. Names not in
 /// this list are rejected before `nix flake new` can fail opaquely.
-const TEMPLATE_DIRS: [(&str, &str); 27] = [
+const TEMPLATE_DIRS: [(&str, &str); 30] = [
     ("default", "default"),
     ("node", "node"),
     ("python", "python"),
@@ -36,7 +36,9 @@ const TEMPLATE_DIRS: [(&str, &str); 27] = [
     ("java", "java"),
     ("jupyter", "jupyter"),
     ("kotlin", "kotlin"),
-    ("laravel", "laravel"),
+    ("laravel-go", "laravel-go"),
+    ("laravel-php", "laravel-php"),
+    ("laravel-rust", "laravel-rust"),
     ("nim", "nim"),
     ("nix", "nix"),
     ("odin", "odin"),
@@ -48,6 +50,7 @@ const TEMPLATE_DIRS: [(&str, &str); 27] = [
     ("uv", "uv"),
     ("c", "c-cpp"),
     ("cpp", "c-cpp"),
+    ("laravel", "laravel-php"),
 ];
 
 /// `crucible init <directory>`: create a new project from a template.
@@ -173,6 +176,7 @@ mod tests {
         assert_eq!(template_dir("hash").unwrap(), "hashi");
         assert_eq!(template_dir("c").unwrap(), "c-cpp");
         assert_eq!(template_dir("cpp").unwrap(), "c-cpp");
+        assert_eq!(template_dir("laravel").unwrap(), "laravel-php");
         assert!(template_dir("hashi").is_err());
         assert!(template_dir("not-a-template").is_err());
     }
