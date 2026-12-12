@@ -19,9 +19,16 @@
       ];
 
       # rust-toolchain.toml is the one place the Rust version lives, for rustup
-      # and CI as much as for Nix. To pin a numbered channel ("1.99"), add its
+      # and CI as much as for Nix. `blaze = true` adds the young, experimental
+      # blaze cargo-alternative on arm64 systems (skipped on x86_64-linux, kept
+      # out of `.rustPlatform`). To pin a numbered channel ("1.99"), add its
       # manifest as an input and pass it here; `crucible pin rust 1.99` prints both.
-      rustFor = system: crucible.lib.${system}.rust.fromToolchainFile { file = ./rust-toolchain.toml; };
+      rustFor =
+        system:
+        crucible.lib.${system}.rust.fromToolchainFile {
+          file = ./rust-toolchain.toml;
+          blaze = true;
+        };
     in
     {
       # The toolchain's cargo is huacnlee/cargo: every project and worktree
@@ -29,20 +36,7 @@
       # RUST_SRC_PATH, and rust-analyzer is part of it.
       devShells = forAllSystems (system: {
         default = nixpkgs.legacyPackages.${system}.mkShell {
-          packages = [
-            (rustFor system)
-          ]
-          ++
-            nixpkgs.lib.optionals
-              (nixpkgs.lib.elem system [
-                "aarch64-linux"
-                "aarch64-darwin"
-              ])
-              [
-                # blaze, a young experimental cargo-alternative, alongside
-                # cargo; `blaze build`, not plain `cargo build`. arm64-only.
-                (crucible.lib.${system}.blaze.toolchain { })
-              ];
+          packages = [ (rustFor system) ];
         };
       });
 

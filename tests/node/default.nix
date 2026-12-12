@@ -9,6 +9,7 @@ let
   pins = lib.importJSON ../../data/node/node.json;
   lts = pins.releases.${pins.lts};
   pmPins = lib.importJSON ../../data/node/package-managers.json;
+  tsrsPins = lib.importJSON ../../data/tsrs/tsrs.json;
 
   # PEP 440 and semver have two deliberate parser copies (Rust in doctor, Nix
   # here). They share a corpus so a new case has to get the same answer on both
@@ -300,7 +301,32 @@ in
     # A pinned line and npm (which ships with Node.js) evaluate.
     assert !rejected (node.toolchain { version = pins.current; });
     assert !rejected (node.toolchain { packageManager = "npm@11.0.0"; });
+    # tsrs is opt-in and boolean: off by default, rejected when non-bool,
+    # forwarded by fromPackageJson when enabled.
+    assert node.lts.tsrs == null;
+    assert rejected (node.toolchain { tsrs = "latest"; });
+    assert
+      (node.fromPackageJson {
+        file = ./app/package.json;
+        tsrs = true;
+      }).tsrs.version == tsrsPins.version;
     pkgs.runCommand "crucible-check-node-errors" { } "touch $out";
+
+  # tsrs = true adds tsrs and tsrs-lint to a Node.js toolchain without needing
+  # a separate tsrs.toolchain in the shell.
+  node-tsrs =
+    let
+      toolchain = node.toolchain {
+        vitePlus = false;
+        tsrs = true;
+      };
+    in
+    assert toolchain.tsrs.version == tsrsPins.version;
+    nodeRun "tsrs" toolchain ''
+      test "$(node --version)" = "v${lts.version}"
+      tsrs --version | grep -qF "tsrs ${tsrsPins.version},"
+      tsrs-lint --help 2>&1 | grep -q 'Usage: tsrs-lint headless'
+    '';
 
   # nixpkgs' buildNpmPackage on the toolchain's node, with dependencies
   # fetched by their lockfile integrity (importNpmLock), so there is no

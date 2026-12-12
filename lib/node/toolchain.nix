@@ -2,11 +2,12 @@
 # Vite+ (vp) beside it.
 #
 # A toolchain joins the Node.js (node.nix), vp for that Node.js
-# (vite-plus.nix) and, when asked for, a package manager.
+# (vite-plus.nix) and, when asked for, a package manager and tsrs.
 # Each one carries:
 #   .node            the Node.js alone: node, npm, npx (and corepack before 25)
 #   .vite-plus       vp for this Node.js, or null (vitePlus = false)
 #   .packageManager  the package manager from packageManager, or null
+#   .tsrs            tsrs and tsrs-lint, or null (tsrs = false)
 #   .buildNpmPackage nixpkgs' buildNpmPackage on this Node.js, for package builds
 # and a setup hook that keeps vp on the shell's Node.js (see vite-plus.nix).
 {
@@ -29,6 +30,7 @@ let
   joinWithSetupHook = import ../common/join.nix { inherit lib pkgs; };
   nodeFor = pkgs.callPackage ./node.nix { };
   vitePlusPkgs = pkgs.callPackage ./vite-plus.nix { };
+  tsrsToolchain = import ../tsrs/toolchain.nix { inherit lib pkgs; };
 
   # Pinned by `crucible update`: the newest release of every supported line,
   # and the exact package-manager release kept for each currently-relevant
@@ -247,12 +249,19 @@ let
       release,
       vitePlus ? true,
       packageManager ? null,
+      tsrs ? false,
     }:
     assert (assertNative "Node.js" "");
+    assert lib.assertMsg (builtins.isBool tsrs) ''
+      crucible: `tsrs` in node.toolchain is a boolean (true or false); got ${builtins.typeOf tsrs}.
+      Pass `tsrs = true` to include the pinned tsrs, or use `crucible.lib.<system>.tsrs.toolchain` on its own.
+    '';
     let
       node = nodeFor release;
       vp = if vitePlus then vitePlusPkgs.withNode node else null;
       pm = if packageManager == null then null else packageManagerFor node packageManager;
+      tsrsPkg = if tsrs then tsrsToolchain.toolchain { } else null;
+      extras = lib.optional (vp != null) "Vite+" ++ lib.optional (tsrsPkg != null) "tsrs";
     in
     assert lib.assertMsg (!vitePlus || semver.satisfies node.version vitePlusPkgs.engines.node) ''
       crucible: Vite+ needs Node.js ${vitePlusPkgs.engines.node}, and this toolchain has ${node.version}.
@@ -260,7 +269,12 @@ let
     '';
     joinWithSetupHook {
       name = "node-toolchain-${node.version}";
-      paths = [ node ] ++ lib.optional (vp != null) vp ++ lib.optional (pm != null) pm;
+      paths = [
+        node
+      ]
+      ++ lib.optional (vp != null) vp
+      ++ lib.optional (pm != null) pm
+      ++ lib.optional (tsrsPkg != null) tsrsPkg;
       # Overwritten, not defaulted: a VP_ENV_FORBIDDEN=0 from the login shell
       # would let vp run a Node.js it downloaded for the project, and a VP_HOME
       # from a standalone vp install would bring that install's "managed"
@@ -279,10 +293,13 @@ let
         inherit node;
         vite-plus = vp;
         packageManager = pm;
+        tsrs = tsrsPkg;
         buildNpmPackage = pkgs.buildNpmPackage.override { nodejs = node; };
       };
       meta = {
-        description = "Node.js ${node.version}${lib.optionalString (vp != null) " with Vite+"}";
+        description =
+          "Node.js ${node.version}"
+          + lib.optionalString (extras != [ ]) " with ${lib.concatStringsSep ", " extras}";
         mainProgram = "node";
         inherit (node.meta) platforms;
       };
@@ -293,12 +310,13 @@ let
       version ? "lts",
       vitePlus ? true,
       packageManager ? null,
+      tsrs ? false,
       shasums ? null,
       sha256 ? null,
     }:
     assemble {
       release = resolve { inherit version shasums sha256; };
-      inherit vitePlus packageManager;
+      inherit vitePlus packageManager tsrs;
     };
 
   # Reads the Node.js version and package manager a project asks for:
@@ -314,6 +332,7 @@ let
       # Override the file's packageManager, for a project whose exact release
       # is not pinned: pass a package built from it.
       packageManager ? null,
+      tsrs ? false,
       shasums ? null,
       sha256 ? null,
     }:
@@ -358,6 +377,7 @@ let
       inherit
         version
         vitePlus
+        tsrs
         shasums
         sha256
         ;

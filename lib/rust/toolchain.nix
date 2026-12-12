@@ -13,6 +13,8 @@
 #   .rustSrcPath   the value for RUST_SRC_PATH (null without rust-src), which
 #                  the toolchain's setup hook also exports in shells, replacing
 #                  any inherited value
+#   .blaze         the pinned blaze package when `blaze = true` on a system
+#                  blaze ships for (aarch64-linux, aarch64-darwin), or null
 {
   lib,
   pkgs,
@@ -31,6 +33,7 @@ let
   rust = pkgs.callPackage ./components.nix { };
   assertNative = import ../common/cross.nix { inherit lib pkgs; };
   joinWithSetupHook = import ../common/join.nix { inherit lib pkgs; };
+  blazeToolchain = import ../blaze/toolchain.nix { inherit lib pkgs; };
 
   defaultComponents = [
     "rustc"
@@ -146,10 +149,15 @@ let
       components,
       targets,
       exclude,
+      blaze ? false,
     }:
     assert (
       assertNative "the Rust toolchain" "For ${pkgs.stdenv.hostPlatform.config}, use the native package set's toolchain with `targets = [ \"${pkgs.stdenv.hostPlatform.rust.rustcTarget}\" ]`."
     );
+    assert lib.assertMsg (builtins.isBool blaze) ''
+      crucible: `blaze` in rust.toolchain is a boolean (true or false); got ${builtins.typeOf blaze}.
+      Pass `blaze = true` to include the pinned blaze (on arm64 systems), or use `crucible.lib.<system>.blaze.toolchain` on its own.
+    '';
     let
       # Compared by the manifest's own names, so `exclude = [ "clippy" ]`
       # also drops a "clippy-preview" that a profile listed.
@@ -163,6 +171,8 @@ let
       # unless excluded.
       hasAnalyzer = rust.hasComponent manifest "rust-analyzer" && !isExcluded "rust-analyzer";
       hasSrc = builtins.elem "rust-src" wanted;
+      hasBlaze = blaze && builtins.elem pkgs.stdenv.hostPlatform.system blazeToolchain.systems;
+      blazePkg = if hasBlaze then blazeToolchain.toolchain { } else null;
       base = rust.sysroot {
         inherit manifest;
         components = unique (wanted ++ lib.optional hasAnalyzer "rust-analyzer");
@@ -171,13 +181,14 @@ let
       rustSrcPath = "${base}/lib/rustlib/src/rust/library";
 
       withCargo =
-        name: cargo':
+        name: cargo': extras:
         joinWithSetupHook {
           name = "${name}-${base.version}";
           paths = [
             base
             cargo'
-          ];
+          ]
+          ++ extras;
           # rust-analyzer would find these sources through `rustc --print
           # sysroot` on its own, but it reads RUST_SRC_PATH first, so a value
           # inherited from the login shell (another release, or a collected
@@ -199,13 +210,11 @@ let
           };
         };
 
-      stock = withCargo "rust-stock" (
-        rust.component {
-          inherit manifest;
-          pkg = "cargo";
-        }
-      );
-      toolchain = withCargo "rust" cargo;
+      stock = withCargo "rust-stock" (rust.component {
+        inherit manifest;
+        pkg = "cargo";
+      }) [ ];
+      toolchain = withCargo "rust" cargo (lib.optional (blazePkg != null) blazePkg);
     in
     assert lib.assertMsg (!(builtins.elem "cargo" exclude)) ''
       crucible: cargo cannot be excluded: the toolchain's cargo is huacnlee/cargo, and
@@ -237,6 +246,7 @@ let
         else
           null;
       rustSrcPath = if hasSrc then rustSrcPath else null;
+      blaze = blazePkg;
     };
 
   toolchain =
@@ -245,12 +255,18 @@ let
       components ? defaultComponents,
       targets ? [ ],
       exclude ? [ ],
+      blaze ? false,
       manifest ? null,
       sha256 ? null,
     }:
     assemble {
       manifest = resolveManifest { inherit channel manifest sha256; };
-      inherit components targets exclude;
+      inherit
+        components
+        targets
+        exclude
+        blaze
+        ;
     };
 
   # Reads a rust-toolchain(.toml) file as rustup does: channel, profile,
@@ -261,6 +277,7 @@ let
     {
       file,
       exclude ? [ ],
+      blaze ? false,
       manifest ? null,
       sha256 ? null,
     }:
@@ -286,7 +303,7 @@ let
       # skipped; a component the file itself names must exist.
       components = filter (rust.hasComponent manifest') profile ++ spec.components or [ ];
       targets = spec.targets or [ ];
-      inherit exclude;
+      inherit exclude blaze;
     };
 in
 {

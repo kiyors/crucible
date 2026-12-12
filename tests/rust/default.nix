@@ -5,6 +5,8 @@ let
   inherit (pkgs) lib;
   inherit (crucible) rust;
   host = pkgs.stdenv.hostPlatform.rust.rustcTarget;
+  blazePins = lib.importJSON ../../data/blaze/blaze.json;
+  hasBlazeSystem = lib.elem pkgs.stdenv.hostPlatform.system crucible.blaze.systems;
 
   src = ./hello;
 
@@ -126,6 +128,23 @@ in
     assert rejected (rust.toolchain { exclude = [ "cargo" ]; });
     # ...while dropping an optional component still evaluates.
     assert !rejected (rust.toolchain { exclude = [ "llvm-tools" ]; });
+    # blaze is opt-in and boolean: off by default, rejected when non-bool,
+    # included on arm64 systems and skipped cleanly on x86_64-linux.
+    assert rust.stable.blaze == null;
+    assert rejected (rust.toolchain { blaze = "latest"; });
+    assert (
+      let
+        withBlaze = rust.toolchain { blaze = true; };
+        fileWithBlaze = rust.fromToolchainFile {
+          file = ./rust-toolchain.toml;
+          blaze = true;
+        };
+      in
+      if hasBlazeSystem then
+        withBlaze.blaze.version == blazePins.version && fileWithBlaze.blaze.version == blazePins.version
+      else
+        withBlaze.blaze == null && fileWithBlaze.blaze == null
+    );
     pkgs.runCommand "crucible-check-rust-exclude-errors" { } "touch $out";
 
   rust-from-manifest = cargoRun "from-manifest" fromManifest ''
@@ -174,4 +193,16 @@ in
     # ...and the binary asks for the store's ld.so.
     ${pkgs.patchelf}/bin/patchelf --print-interpreter "$exe" | grep -q '^/nix/store/'
   '';
+}
+// lib.optionalAttrs hasBlazeSystem {
+  # blaze = true adds blaze on arm64 systems while leaving .stock untouched.
+  rust-blaze =
+    let
+      withBlaze = rust.toolchain { blaze = true; };
+    in
+    cargoRun "blaze" withBlaze ''
+      ${runHello}
+      blaze --version | grep -qF "blaze ${blazePins.version}"
+      test ! -e "${withBlaze.stock}/bin/blaze"
+    '';
 }
